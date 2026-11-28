@@ -167,6 +167,7 @@ def calendar_view(request):
     categories = CalendarCategory.objects.filter(Q(user=request.user) | Q(is_shared=True)).distinct()
     location_options = _get_domain_location_options()
     instructors = _get_domain_instructors()
+    own_ref, own_name = _resolve_own_instructor(request.user)
     return render(request, "cal_kit/calendar.html", {
         "upcoming_reminders": upcoming_reminders,
         "categories": categories,
@@ -174,6 +175,10 @@ def calendar_view(request):
         "instructors": instructors,
         "offering_templates": OfferingTemplate.objects.filter(is_active=True).order_by("position", "title", "id"),
         "can_write_calendar": _can_write_calendar(request.user),
+        "can_shared_edit": _has_shared_editor_access(request.user) or getattr(request.user, "is_staff", False),
+        "can_approve_program": _can_approve_program(request.user),
+        "own_instructor_ref": own_ref,
+        "own_instructor_name": own_name,
         "can_access_offerings": _can_access_offerings(request.user),
         "can_access_billing": _can_access_billing(request.user),
         "cal_labels": get_cal_profile_labels(),
@@ -362,6 +367,50 @@ def _user_instructor_refs(user) -> set[str]:
         return set()
 
 
+def _resolve_own_instructor(user) -> tuple[str, str]:
+    if not user or not getattr(user, "is_authenticated", False):
+        return ("", "")
+    if apps.is_installed("domain_kit"):
+        try:
+            from domain_kit.models import Person
+            p = Person.objects.filter(user=user).first()
+            if p:
+                return (f"person:{p.id}", p.full_name)
+        except Exception:
+            pass
+    return ("", (user.get_full_name() or user.username or "").strip()[:140])
+
+
+def _can_approve_program(user) -> bool:
+    from design_studio.permissions import user_has_role
+    return user_has_role(user, "program_approve", allow_when_no_groups=True)
+
+
+def _notify_program_approvers(tpl: OfferingTemplate, actor) -> None:
+    if not apps.is_installed("notify_kit"):
+        return
+    try:
+        from django.contrib.auth import get_user_model
+        from design_studio.permissions import get_role_group_names
+        from notify_kit.services import notify
+        User = get_user_model()
+        gnames = get_role_group_names("program_approve")
+        recipients = User.objects.filter(Q(is_superuser=True) | Q(groups__name__in=gnames)).filter(is_active=True).distinct()
+        actor_name = (actor.get_full_name() or actor.username or "Dozent").strip()
+        for u in recipients:
+            if u.pk == getattr(actor, "pk", None):
+                continue
+            notify(
+                u,
+                f"Kursvorlage wartet auf Freigabe: {tpl.title}",
+                f"{actor_name} hat die Kursvorlage „{tpl.title}“ eingereicht. Bitte prüfen und freigeben.",
+                link="/calendar/offerings/",
+                category="calendar",
+            )
+    except Exception:
+        pass
+
+
 def _event_registration_count(event_id: int) -> int:
     if not apps.is_installed("list_kit"):
         return 0
@@ -442,8 +491,9 @@ def save_event_view(request):
     ev.end_at = end_dt
     ev.all_day = bool(request.POST.get("all_day"))
     ev.is_reminder = bool(request.POST.get("is_reminder"))
+    can_shared = _has_shared_editor_access(request.user) or getattr(request.user, "is_staff", False)
     if "is_public" in request.POST or "form_has_public_flag" in request.POST:
-        ev.is_public = bool(request.POST.get("is_public"))
+        ev.is_public = bool(request.POST.get("is_public")) if _can_approve_program(request.user) else False
     raw_rem = (request.POST.get("reminder_minutes") or "").strip()
     if raw_rem.isdigit():
         ev.reminder_minutes = min(10080, int(raw_rem))
@@ -452,7 +502,11 @@ def save_event_view(request):
     ev.reminder_sent = False
     ev.location = (request.POST.get("location") or "").strip()[:140]
     ev.resource_ref = (request.POST.get("resource_ref") or "").strip()[:64]
-    if "instructor_ref" in request.POST or "form_has_instructor" in request.POST:
+    if not can_shared:
+        own_ref, own_name = _resolve_own_instructor(request.user)
+        ev.instructor_ref = own_ref
+        ev.instructor_name = own_name
+    elif "instructor_ref" in request.POST or "form_has_instructor" in request.POST:
         iref = (request.POST.get("instructor_ref") or "").strip()[:64]
         ev.instructor_ref = iref
         iname = (request.POST.get("instructor_name") or "").strip()[:140]
@@ -743,11 +797,13 @@ def offering_list_view(request):
         return HttpResponse("Kein Zugriff.", status=403)
     cal_labels = get_cal_profile_labels()
     can_manage = _has_shared_editor_access(request.user) or getattr(request.user, "is_staff", False)
+    can_approve = _can_approve_program(request.user)
+    own_ref, own_name = _resolve_own_instructor(request.user)
     if request.method == "POST":
         pk = (request.POST.get("pk") or "").strip()
         if pk:
             tpl = get_object_or_404(OfferingTemplate, pk=pk)
-            if tpl.user_id != request.user.id and not can_manage:
+            if tpl.user_id != request.user.id and not can_manage and tpl.instructor_ref not in _user_instructor_refs(request.user):
                 return HttpResponse("Kein Zugriff.", status=403)
         else:
             tpl = OfferingTemplate(user=request.user)
@@ -768,9 +824,13 @@ def offering_list_view(request):
         raw_max = (request.POST.get("max_participants") or "").strip()
         tpl.max_participants = int(raw_max) if raw_max.isdigit() and int(raw_max) > 0 else None
 
-        iref = (request.POST.get("instructor_ref") or "").strip()[:64]
-        tpl.instructor_ref = iref
-        tpl.instructor_name = (request.POST.get("instructor_name") or "").strip()[:140] or resolve_person_name(iref)
+        if not can_manage:
+            tpl.instructor_ref = own_ref
+            tpl.instructor_name = own_name
+        else:
+            iref = (request.POST.get("instructor_ref") or "").strip()[:64]
+            tpl.instructor_ref = iref
+            tpl.instructor_name = (request.POST.get("instructor_name") or "").strip()[:140] or resolve_person_name(iref)
 
         rref = (request.POST.get("responsible_ref") or "").strip()[:64]
         tpl.responsible_ref = rref
@@ -789,7 +849,12 @@ def offering_list_view(request):
                     tpl.honorarium_amount = c_obj.quantity
             except Exception:
                 pass
-        tpl.show_in_program = bool(request.POST.get("show_in_program"))
+        if can_approve:
+            tpl.show_in_program = bool(request.POST.get("show_in_program"))
+            tpl.approval_status = "approved"
+        else:
+            tpl.show_in_program = False
+            tpl.approval_status = "pending"
         if "is_active_present" in request.POST:
             tpl.is_active = bool(request.POST.get("is_active"))
         prog_id = (request.POST.get("program") or "").strip()
@@ -807,7 +872,11 @@ def offering_list_view(request):
         if "image_url" in request.POST:
             tpl.image_url = (request.POST.get("image_url") or "").strip()[:200]
         tpl.save()
-        messages.success(request, f"{cal_labels['offering_singular']} „{tpl.title}“ gespeichert.")
+        if not can_approve:
+            _notify_program_approvers(tpl, request.user)
+            messages.info(request, f"{cal_labels['offering_singular']} „{tpl.title}“ gespeichert – wartet auf Freigabe durch Vorstand / Kunstbeirat.")
+        else:
+            messages.success(request, f"{cal_labels['offering_singular']} „{tpl.title}“ gespeichert.")
         return redirect("cal_kit:offering_list")
 
     status_filter = (request.GET.get("status") or "active").strip()
@@ -830,7 +899,11 @@ def offering_list_view(request):
 
     qs = OfferingTemplate.objects.select_related("category", "program", "user").prefetch_related("events")
     if not can_manage:
-        qs = qs.filter(user=request.user)
+        irefs = _user_instructor_refs(request.user)
+        q_own = Q(user=request.user)
+        if irefs:
+            q_own |= Q(instructor_ref__in=irefs)
+        qs = qs.filter(q_own)
     if status_filter == "active":
         qs = qs.filter(is_active=True)
     elif status_filter == "inactive":
@@ -870,6 +943,10 @@ def offering_list_view(request):
         "cal_active_tab": "offerings",
         "can_access_offerings": True,
         "can_access_billing": _can_access_billing(request.user),
+        "can_manage_offerings": can_manage,
+        "can_approve_program": can_approve,
+        "own_instructor_ref": own_ref,
+        "own_instructor_name": own_name,
         "status_filter": status_filter,
         "program_filter": program_filter,
         "category_filter": category_filter,
@@ -1076,6 +1153,20 @@ def offering_create_event_view(request, pk):
     )
     messages.success(request, f"Termin „{ev.title}“ aus Vorlage erstellt.")
     return redirect("cal_kit:event_billing", pk=ev.id)
+
+
+@login_required
+@require_POST
+def offering_approve_view(request, pk):
+    if not _can_approve_program(request.user):
+        return HttpResponse("Kein Zugriff.", status=403)
+    tpl = get_object_or_404(OfferingTemplate, pk=pk)
+    tpl.approval_status = "approved"
+    tpl.show_in_program = True
+    tpl.is_active = True
+    tpl.save(update_fields=["approval_status", "show_in_program", "is_active"])
+    messages.success(request, f"„{tpl.title}“ freigegeben und im Programm veröffentlicht.")
+    return redirect("cal_kit:offering_list")
 
 
 @login_required

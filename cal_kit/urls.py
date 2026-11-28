@@ -18,6 +18,7 @@ urlpatterns = [
     path("offerings/reorder/", views.offering_reorder_view, name="offering_reorder"),
     path("offerings/<int:pk>/duplicate/", views.offering_duplicate_view, name="offering_duplicate"),
     path("offerings/<int:pk>/toggle-active/", views.offering_toggle_active_view, name="offering_toggle_active"),
+    path("offerings/<int:pk>/approve/", views.offering_approve_view, name="offering_approve"),
     path("offerings/<int:pk>/create-event/", views.offering_create_event_view, name="offering_create_event"),
     path("offerings/<int:pk>/delete/", views.offering_delete_view, name="offering_delete"),
     path("billing/", views.billing_overview_view, name="billing_overview"),

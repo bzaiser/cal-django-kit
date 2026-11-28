@@ -752,6 +752,47 @@ class CalKitTests(TestCase):
         self.assertEqual(self.client.get("/calendar/billing/").status_code, 200)
         self.assertEqual(self.client.get("/calendar/offerings/").status_code, 403)
 
+    def test_dozent_self_only_and_program_approval_workflow(self):
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Group
+        from cal_kit.models import OfferingTemplate
+
+        User = get_user_model()
+        g_dozent, _ = Group.objects.get_or_create(name="Dozenten")
+        g_beirat, _ = Group.objects.get_or_create(name="Kunstbeirat")
+        u_doz = User.objects.create_user(username="doz_app", first_name="Clara", last_name="Dozent", password="pw")
+        u_doz.groups.add(g_dozent)
+        u_beirat = User.objects.create_user(username="beirat_app", password="pw")
+        u_beirat.groups.add(g_beirat)
+
+        # Dozent tries to create offering for another instructor and set show_in_program=1
+        self.client.force_login(u_doz)
+        r = self.client.post("/calendar/offerings/", {
+            "title": "Acryl Kurs",
+            "instructor_ref": "person:9999",
+            "instructor_name": "Fremder Dozent",
+            "show_in_program": "on",
+            "is_active_present": "1",
+            "is_active": "on",
+        })
+        self.assertEqual(r.status_code, 302)
+        tpl = OfferingTemplate.objects.get(title="Acryl Kurs")
+        self.assertNotEqual(tpl.instructor_ref, "person:9999")
+        self.assertEqual(tpl.instructor_name, "Clara Dozent")
+        self.assertEqual(tpl.approval_status, "pending")
+        self.assertFalse(tpl.show_in_program)
+
+        # Dozent cannot approve
+        self.assertEqual(self.client.post(f"/calendar/offerings/{tpl.id}/approve/").status_code, 403)
+
+        # Kunstbeirat can approve
+        self.client.force_login(u_beirat)
+        r_app = self.client.post(f"/calendar/offerings/{tpl.id}/approve/")
+        self.assertEqual(r_app.status_code, 302)
+        tpl.refresh_from_db()
+        self.assertEqual(tpl.approval_status, "approved")
+        self.assertTrue(tpl.show_in_program)
+
 
 if __name__ == "__main__":
     from django.test.runner import DiscoverRunner

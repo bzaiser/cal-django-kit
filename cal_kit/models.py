@@ -115,8 +115,15 @@ class OfferingTemplate(models.Model):
     fee_non_member = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     fee_reduced = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     honorarium_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    APPROVAL_STATUS_CHOICES = [
+        ("draft", "Entwurf"),
+        ("pending", "Wartet auf Freigabe"),
+        ("approved", "Freigegeben"),
+    ]
+
     position = models.PositiveIntegerField(default=0, db_index=True)
     show_in_program = models.BooleanField(default=True)
+    approval_status = models.CharField(max_length=16, choices=APPROVAL_STATUS_CHOICES, default="approved", db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

@@ -81,7 +81,7 @@
                             <h5 class="fw-bold mb-0">{{ o.title }}</h5>
                             {% if o.category %}<span class="badge bg-body-secondary text-body border">{{ o.category.name }}</span>{% endif %}
                             {% if o.program %}<span class="badge bg-info-subtle text-info-emphasis border">{{ o.program.title }}</span>{% endif %}
-                            {% if not o.is_active %}<span class="badge text-bg-secondary">Inaktiv</span>{% elif o.show_in_program %}<span class="badge text-bg-success">Im Programm</span>{% endif %}
+                            {% if not o.is_active %}<span class="badge text-bg-secondary">Inaktiv</span>{% elif o.approval_status == 'pending' %}<span class="badge text-bg-warning"><i class="bi bi-hourglass-split me-1"></i>Wartet auf Freigabe</span>{% elif o.show_in_program %}<span class="badge text-bg-success">Im Programm</span>{% endif %}
                         </div>
                         {% if o.instructor_name %}<div class="small text-primary fw-semibold">{{ cal_labels.instructor_label }}: {{ o.instructor_name }}</div>{% endif %}
                         {% if o.responsible_name %}<div class="small text-muted">{{ cal_labels.responsible_label }}: {{ o.responsible_name }}</div>{% endif %}
@@ -102,6 +102,12 @@
                         <i class="bi bi-calendar-plus me-1"></i>Termin anlegen
                     </button>
                     <div class="d-flex gap-1">
+                        {% if can_approve_program and o.approval_status != 'approved' %}
+                        <form method="post" action="{% url 'cal_kit:offering_approve' o.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-success rounded-pill px-3" title="Für das öffentliche Programm freigeben"><i class="bi bi-check2-circle me-1"></i>Freigeben</button>
+                        </form>
+                        {% endif %}
                         {% if o.preview_url %}
                         <a href="{{ o.preview_url }}" target="_blank" class="btn btn-sm btn-outline-secondary rounded-pill px-3" title="Vorschau im Programm-Format"><i class="bi bi-eye me-1"></i>Vorschau</a>
                         {% endif %}

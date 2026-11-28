@@ -17,6 +17,7 @@
     </div>
     <div class="col-md-6">
         <label class="form-label small fw-semibold mb-1">{{ cal_labels.instructor_label|default:"Dozent / Leitung" }}</label>
+        {% if can_manage_offerings %}
         <select name="instructor_ref" class="form-select form-select-sm">
             <option value="">— Auswählen —</option>
             {% if instructors.lead %}
@@ -30,6 +31,10 @@
             </optgroup>
             {% endif %}
         </select>
+        {% else %}
+        <input type="hidden" name="instructor_ref" value="{{ own_instructor_ref }}">
+        <input type="text" class="form-control form-control-sm" value="{{ own_instructor_name|default:request.user.username }}" readonly disabled>
+        {% endif %}
     </div>
     <div class="col-md-6">
         <label class="form-label small fw-semibold mb-1">{{ cal_labels.responsible_label|default:"Ansprechpartner / Zuständiger" }}</label>
@@ -137,11 +142,17 @@
         </div>
     </div>
     <div class="col-12">
+        {% if can_approve_program %}
         <div class="p-2 ds-risk-public">
             <div class="form-check m-0">
                 <input type="checkbox" name="show_in_program" id="showProg-{{ o.id|default:'new' }}" class="form-check-input" {% if not o or o.show_in_program %}checked{% endif %}>
                 <label class="form-check-label small fw-semibold" for="showProg-{{ o.id|default:'new' }}"><i class="bi bi-globe2 me-1 text-warning-emphasis"></i>Im öffentlichen {{ cal_labels.program_title|default:"Programm" }} anzeigen <span class="badge text-bg-warning ms-1">Öffentlich im Internet</span></label>
             </div>
         </div>
+        {% else %}
+        <div class="alert alert-info py-2 px-3 small mb-0">
+            <i class="bi bi-shield-check me-1"></i>Nach dem Speichern wird die Vorlage zur Freigabe durch <strong>Vorstand / Vorsitzende / Kunstbeirat</strong> eingereicht.
+        </div>
+        {% endif %}
     </div>
 </div>
