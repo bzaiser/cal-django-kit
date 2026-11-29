@@ -204,7 +204,7 @@
     </div>
 
     <div class="modal fade" id="editOfferingModal-{{ o.id }}" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
             <form method="post" enctype="multipart/form-data" class="modal-content">
                 {% csrf_token %}
                 <input type="hidden" name="pk" value="{{ o.id }}">
@@ -222,7 +222,7 @@
 </div>
 
 <div class="modal fade" id="newOfferingModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <form method="post" enctype="multipart/form-data" class="modal-content">
             {% csrf_token %}
             <div class="modal-header"><h5 class="modal-title fw-bold">Neue {{ cal_labels.offering_singular|default:"Vorlage" }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
