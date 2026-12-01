@@ -231,6 +231,9 @@ class CalendarEvent(models.Model):
 
     class Meta:
         ordering = ["start_at"]
+        indexes = [
+            models.Index(fields=["start_at"], name="cal_event_start_at_idx"),
+        ]
 
     def __str__(self):
         return f"{self.title} ({self.start_at:%Y-%m-%d})"
