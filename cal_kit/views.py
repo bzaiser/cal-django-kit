@@ -1736,30 +1736,24 @@ def event_credit_note_pdf_view(request, pk):
         pdf_link_callback = None
 
     from design_studio.permissions import is_npo_profile
+    from design_studio.pdf import render_pdf_response
 
-    html = render_to_string("cal_kit/event_credit_note_pdf.html", {
-        "event": ev,
-        "summary": summary,
-        "org_name": org_name,
-        "branding": branding_ctx,
-        "instructor_address": instructor_address,
-        "instructor_tax_id": instructor_tax_id,
-        "credit_note_no": f"GS-{ev.start_at:%Y}-{ev.id:04d}",
-        "issued_date": timezone.localdate(),
-        "is_npo_profile": is_npo_profile(),
-    })
-    try:
-        from io import BytesIO
-        from xhtml2pdf import pisa
-        buf = BytesIO()
-        status = pisa.CreatePDF(html, dest=buf, encoding="utf-8", link_callback=pdf_link_callback)
-        if not status.err:
-            resp = HttpResponse(buf.getvalue(), content_type="application/pdf")
-            resp["Content-Disposition"] = f'inline; filename="gutschrift-{ev.id}.pdf"'
-            return resp
-    except Exception:
-        pass
-    return HttpResponse(html)
+    return render_pdf_response(
+        "cal_kit/event_credit_note_pdf.html",
+        {
+            "event": ev,
+            "summary": summary,
+            "org_name": org_name,
+            "branding": branding_ctx,
+            "instructor_address": instructor_address,
+            "instructor_tax_id": instructor_tax_id,
+            "credit_note_no": f"GS-{ev.start_at:%Y}-{ev.id:04d}",
+            "issued_date": timezone.localdate(),
+            "is_npo_profile": is_npo_profile(),
+        },
+        filename=f"gutschrift-{ev.id}.pdf",
+        request=request,
+    )
 
 
 @login_required
