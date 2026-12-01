@@ -706,9 +706,14 @@
                 </div>
             </div>
             <div class="modal-footer justify-content-between">
-                <button type="button" id="calDeleteBtn" class="btn btn-sm btn-outline-danger rounded-pill px-3 d-none">
-                    <i class="bi bi-trash me-1"></i> {% trans "Löschen" %}
-                </button>
+                <div class="d-flex gap-2">
+                    <button type="button" id="calDeleteBtn" class="btn btn-sm btn-outline-danger rounded-pill px-3 d-none">
+                        <i class="bi bi-trash me-1"></i> {% trans "Löschen" %}
+                    </button>
+                    <a href="{% url 'cal_kit:event_editor_new' %}" id="calVisualEditorLink" data-new-url="{% url 'cal_kit:event_editor_new' %}" data-edit-url-tpl="{% url 'cal_kit:event_editor_edit' 0 %}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                        <i class="bi bi-layout-text-window me-1"></i>{% trans "Visueller Card-Editor" %}
+                    </a>
+                </div>
                 <div class="d-flex gap-2 ms-auto">
                     <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">{% trans "Abbrechen" %}</button>
                     <button type="submit" class="btn btn-sm btn-primary rounded-pill px-4 fw-bold">
@@ -1836,6 +1841,19 @@ document.addEventListener('DOMContentLoaded', function () {
             }).then(function (r) {
                 if (r.ok) window.location.reload();
             });
+        });
+    }
+    var calVisualLink = document.getElementById('calVisualEditorLink');
+    var calModalNode = document.getElementById('calEventModal');
+    if (calVisualLink && calModalNode) {
+        calModalNode.addEventListener('shown.bs.modal', function () {
+            var pkEl = calModalNode.querySelector('input[name="pk"]');
+            var rawPk = pkEl ? String(pkEl.value || '').split('_')[0] : '';
+            if (rawPk && /^\d+$/.test(rawPk)) {
+                calVisualLink.href = calVisualLink.dataset.editUrlTpl.replace('/0/', '/' + rawPk + '/');
+            } else {
+                calVisualLink.href = calVisualLink.dataset.newUrl;
+            }
         });
     }
 });

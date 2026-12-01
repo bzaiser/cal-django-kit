@@ -607,7 +607,15 @@ def save_event_view(request):
     ev.save()
 
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-        return JsonResponse({"status": "ok", "id": ev.id})
+        from django.urls import reverse
+        return JsonResponse({
+            "ok": True,
+            "status": "ok",
+            "id": ev.id,
+            "pk": ev.id,
+            "edit_url": reverse("cal_kit:event_editor_edit", args=[ev.id]),
+            "message": "Termin gespeichert.",
+        })
     messages.success(request, _("Termin gespeichert."))
     return redirect("cal_kit:calendar")
 
@@ -897,9 +905,17 @@ def offering_list_view(request):
         tpl.save()
         if not can_approve:
             _notify_program_approvers(tpl, request.user)
-            messages.info(request, f"{cal_labels['offering_singular']} „{tpl.title}“ gespeichert – wartet auf Freigabe durch Vorstand / Kunstbeirat.")
+            msg = f"{cal_labels['offering_singular']} „{tpl.title}“ gespeichert – wartet auf Freigabe durch Vorstand / Kunstbeirat."
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                from django.urls import reverse
+                return JsonResponse({"ok": True, "pk": tpl.id, "edit_url": reverse("cal_kit:offering_editor_edit", args=[tpl.id]), "message": msg})
+            messages.info(request, msg)
         else:
-            messages.success(request, f"{cal_labels['offering_singular']} „{tpl.title}“ gespeichert.")
+            msg = f"{cal_labels['offering_singular']} „{tpl.title}“ gespeichert."
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                from django.urls import reverse
+                return JsonResponse({"ok": True, "pk": tpl.id, "edit_url": reverse("cal_kit:offering_editor_edit", args=[tpl.id]), "message": msg})
+            messages.success(request, msg)
         return redirect("cal_kit:offering_list")
 
     status_filter = (request.GET.get("status") or "active").strip()
@@ -975,6 +991,127 @@ def offering_list_view(request):
         "category_filter": category_filter,
         "sort_by": sort_by,
         "q": q,
+    })
+
+
+@login_required
+def event_editor_view(request, pk=None):
+    if not _can_write_calendar(request.user):
+        return HttpResponse("Kein Zugriff.", status=403)
+    ev = None
+    if pk is not None:
+        inst_refs = _user_instructor_refs(request.user)
+        qs = CalendarEvent.objects.select_related("category", "media_asset")
+        if _has_shared_editor_access(request.user):
+            ev = get_object_or_404(qs, Q(pk=pk) & (Q(user=request.user) | Q(category__is_shared=True)))
+        elif inst_refs:
+            ev = get_object_or_404(qs, Q(pk=pk) & (Q(user=request.user) | Q(instructor_ref__in=inst_refs)))
+        else:
+            ev = get_object_or_404(qs, pk=pk, user=request.user)
+
+    initial_asset = None
+    image_url = ""
+    image_orientation = "landscape"
+    image_alt = ""
+    if ev:
+        if ev.media_asset_id and ev.media_asset:
+            initial_asset = ev.media_asset.to_api_dict()
+            image_url = ev.media_asset.get_variant("md").get("url") or ev.media_asset.url
+            image_orientation = ev.media_asset.orientation or "landscape"
+            image_alt = ev.media_asset.alt_text or ""
+        elif ev.image:
+            try:
+                image_url = ev.image.url
+            except Exception:
+                image_url = ""
+
+    now_local = timezone.localtime(timezone.now()).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    default_start = timezone.localtime(ev.start_at).strftime("%Y-%m-%dT%H:%M") if ev and ev.start_at else now_local.strftime("%Y-%m-%dT%H:%M")
+    default_end = timezone.localtime(ev.end_at).strftime("%Y-%m-%dT%H:%M") if ev and ev.end_at else (now_local + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M")
+
+    live_url = ""
+    if ev and ev.is_public and apps.is_installed("site_kit"):
+        try:
+            live_url = reverse("site_kit:event_detail", args=[ev.id])
+        except Exception:
+            live_url = ""
+
+    categories = CalendarCategory.objects.filter(Q(user=request.user) | Q(is_shared=True)).distinct()
+    return render(request, "cal_kit/event_editor.html", {
+        "ev": ev,
+        "categories": categories,
+        "instructors": _get_domain_instructors(),
+        "location_options": _get_domain_location_options(),
+        "recurrence_choices": RECURRENCE_CHOICES,
+        "cal_labels": get_cal_profile_labels(),
+        "can_approve_program": _can_approve_program(request.user),
+        "is_published": bool(ev.is_public) if ev else False,
+        "default_start": default_start,
+        "default_end": default_end,
+        "image_url": image_url,
+        "image_orientation": image_orientation,
+        "image_alt": image_alt,
+        "initial_asset_json": json.dumps(initial_asset) if initial_asset else "null",
+        "back_url": reverse("cal_kit:calendar"),
+        "live_url": live_url,
+    })
+
+
+@login_required
+def offering_editor_view(request, pk=None):
+    if not _can_access_offerings(request.user):
+        return HttpResponse("Kein Zugriff.", status=403)
+    cal_labels = get_cal_profile_labels()
+    can_manage = _has_shared_editor_access(request.user) or getattr(request.user, "is_staff", False)
+    can_approve = _can_approve_program(request.user)
+    own_ref, own_name = _resolve_own_instructor(request.user)
+
+    o = None
+    if pk is not None:
+        o = get_object_or_404(OfferingTemplate.objects.select_related("category", "program", "media_asset"), pk=pk)
+        if o.user_id != request.user.id and not can_manage and o.instructor_ref not in _user_instructor_refs(request.user):
+            return HttpResponse("Kein Zugriff.", status=403)
+
+    initial_asset = None
+    image_url = ""
+    image_orientation = "landscape"
+    image_alt = ""
+    if o:
+        if o.media_asset_id and o.media_asset:
+            initial_asset = o.media_asset.to_api_dict()
+            image_url = o.media_asset.get_variant("md").get("url") or o.media_asset.url
+            image_orientation = o.media_asset.orientation or "landscape"
+            image_alt = o.media_asset.alt_text or ""
+        elif o.resolved_image_url:
+            image_url = o.resolved_image_url
+
+    live_url = ""
+    if o and apps.is_installed("site_kit"):
+        try:
+            live_url = reverse("site_kit:offering_preview", args=[o.id])
+        except Exception:
+            live_url = ""
+
+    categories = CalendarCategory.objects.filter(Q(user=request.user) | Q(is_shared=True)).distinct()
+    return render(request, "cal_kit/offering_editor.html", {
+        "o": o,
+        "categories": categories,
+        "programs": list(Program.objects.all()),
+        "instructors": _get_domain_instructors(),
+        "location_options": _get_domain_location_options(),
+        "contract_options": get_contract_options(),
+        "cal_labels": cal_labels,
+        "can_manage_offerings": can_manage,
+        "can_approve_program": can_approve,
+        "own_instructor_ref": own_ref,
+        "own_instructor_name": own_name,
+        "is_published": bool(o.show_in_program) if o else True,
+        "image_url": image_url,
+        "image_orientation": image_orientation,
+        "image_alt": image_alt,
+        "initial_asset_json": json.dumps(initial_asset) if initial_asset else "null",
+        "back_url": reverse("cal_kit:offering_list"),
+        "live_url": live_url,
     })
 
 

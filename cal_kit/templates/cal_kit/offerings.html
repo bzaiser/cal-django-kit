@@ -12,9 +12,9 @@
         <h3 class="fw-bold mb-0"><i class="bi bi-collection me-2 text-primary"></i>{{ cal_labels.offerings_tab|default:"Angebots-Vorlagen" }}</h3>
         <div class="text-muted small">Vorlagen für das {{ cal_labels.program_title|default:"Programm" }} — Reihenfolge per Ziehen (<i class="bi bi-grip-vertical"></i>) oder Position festlegen</div>
     </div>
-    <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#newOfferingModal">
+    <a href="{% url 'cal_kit:offering_editor_new' %}" class="btn btn-sm btn-primary rounded-pill px-3">
         <i class="bi bi-plus-lg me-1"></i>Neue {{ cal_labels.offering_singular|default:"Vorlage" }}
-    </button>
+    </a>
 </div>
 
 <form method="get" class="card shadow-sm border-0 mb-3">
@@ -122,7 +122,7 @@
                                 <i class="bi {% if o.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %}"></i>
                             </button>
                         </form>
-                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" data-bs-toggle="modal" data-bs-target="#editOfferingModal-{{ o.id }}"><i class="bi bi-pencil"></i></button>
+                        <a href="{% url 'cal_kit:offering_editor_edit' o.id %}" class="btn btn-sm btn-outline-primary rounded-pill" title="Im visuellen Editor bearbeiten"><i class="bi bi-pencil"></i></a>
                         <form method="post" action="{% url 'cal_kit:offering_delete' o.id %}" class="d-inline">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill" onclick="return confirm('Vorlage wirklich löschen?')"><i class="bi bi-trash"></i></button>

@@ -1,0 +1,216 @@
+{% extends "design_studio/layouts/base.html" %}
+{% load i18n l10n %}
+
+{% block title %}{% if o %}{{ o.title }} – Programm-Editor{% else %}Neues Angebot – Editor{% endif %}{% endblock %}
+
+{% block content %}
+<div class="ds-cte-shell ds-cte-inspector-collapsed" data-cte-shell="1">
+    <script type="application/json" data-cte-initial-asset>{{ initial_asset_json|safe }}</script>
+
+    {% include "design_studio/components/cte_toolbar.html" with back_url=back_url back_label=cal_labels.offerings_tab|default:"Angebote" status_target="#cteOffShowProg" is_published=is_published pub_label="Im Programm" draft_label="Entwurf" show_card_sizes=True live_url=live_url %}
+
+    <form method="post" action="{% url 'cal_kit:offering_list' %}" enctype="multipart/form-data" data-cte-form="1" class="ds-cte-workspace">
+        {% csrf_token %}
+        <input type="hidden" name="pk" value="{% if o %}{{ o.id }}{% endif %}">
+        <input type="hidden" name="is_active_present" value="1">
+        <input type="hidden" name="media_asset_id" id="cteOffAssetId" data-cte-primary-asset-id="1" value="{% if o and o.media_asset_id %}{{ o.media_asset_id }}{% endif %}">
+        <input type="hidden" name="remove_image" id="cteOffRemoveImg" value="0">
+
+        {# Zone 2: Live Click-to-Edit Program Card Canvas #}
+        <div class="ds-cte-canvas-col">
+            <div class="ds-cte-viewport" data-cte-viewport="1" data-device="desktop">
+                <div class="ds-cte-card-frame" data-cte-card-frame="1" data-card-size="l">
+                    <article class="card shadow-sm site-program-card overflow-hidden">
+                        <div class="card-body p-4 d-flex flex-column gap-3">
+                            <div class="row g-3 align-items-start">
+                                <div class="col-12 col-sm-7">
+                                    <div class="ds-cte-field mb-2">
+                                        <textarea name="title"
+                                                  rows="1"
+                                                  required
+                                                  maxlength="160"
+                                                  data-cte-max="90"
+                                                  class="ds-cte-input h4 fw-bold mb-0"
+                                                  placeholder="Hier Kurs- oder Angebots-Titel eingeben…">{% if o %}{{ o.title }}{% endif %}</textarea>
+                                        <span class="ds-cte-counter" data-max="90"></span>
+                                    </div>
+                                    <div class="small text-muted mb-2" data-cte-mirror="instructor_name" data-cte-placeholder="Dozent / Leitung im Meta-Inspektor wählen">
+                                        {% if o and o.instructor_name %}mit <strong>{{ o.instructor_name }}</strong>{% endif %}
+                                    </div>
+                                    {% if o and o.category %}
+                                    <span class="badge bg-body-secondary text-body border">{{ o.category.name }}</span>
+                                    {% endif %}
+                                </div>
+                                <div class="col-12 col-sm-5">
+                                    {% include "design_studio/components/cte_image_slot.html" with slot_id="primary" category="cards" orientation=image_orientation size="m" image_url=image_url image_alt=image_alt target_id="#cteOffAssetId" remove_flag="#cteOffRemoveImg" alt_target="#cteOffAltText" placeholder_label="Angebotsbild wählen" %}
+                                </div>
+                            </div>
+
+                            {# Inline Rich Prose Description #}
+                            <div class="ds-cte-field" data-cte-rich-wrap="1">
+                                <div class="btn-toolbar gap-1 mb-1 ds-cte-rich-bar ds-cte-edit-only" role="toolbar">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-cte-rich-cmd="bold" title="Fett"><strong>B</strong></button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-cte-rich-cmd="italic" title="Kursiv"><em>I</em></button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-cte-rich-cmd="underline" title="Unterstrichen"><u>U</u></button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-cte-rich-cmd="insertUnorderedList" title="Aufzählung"><i class="bi bi-list-ul"></i></button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-cte-rich-cmd="createLink" title="Link"><i class="bi bi-link-45deg"></i></button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-cte-rich-cmd="removeFormat" title="Formatierung entfernen"><i class="bi bi-eraser"></i></button>
+                                </div>
+                                <div contenteditable="true"
+                                     class="ds-cte-rich-editable small"
+                                     data-cte-rich-target="#cteOffDescHidden"
+                                     data-placeholder="Hier den ausführlichen Prosa-Text für das Jahresprogramm eingeben…">{% if o %}{{ o.description|safe }}{% endif %}</div>
+                                <textarea name="description" id="cteOffDescHidden" class="d-none">{% if o %}{{ o.description }}{% endif %}</textarea>
+                            </div>
+
+                            {# Inline Bring-Along & Material Notes #}
+                            <div class="d-flex flex-column gap-1 small text-muted">
+                                <div class="d-flex align-items-baseline gap-1">
+                                    <strong class="flex-shrink-0">Bitte mitbringen:</strong>
+                                    <div class="ds-cte-field flex-grow-1">
+                                        <input type="text" name="bring_along_note" value="{% if o %}{{ o.bring_along_note }}{% endif %}" class="ds-cte-input small text-muted" placeholder="z. B. Pinsel, Schürze (optional)…">
+                                    </div>
+                                </div>
+                                <div class="ds-cte-field">
+                                    <input type="text" name="material_note" maxlength="200" value="{% if o %}{{ o.material_note }}{% endif %}" class="ds-cte-input small text-muted" placeholder="Material- / Zusatzkostenhinweis (optional)…">
+                                </div>
+                            </div>
+
+                            <div class="border-top pt-3 small text-muted d-flex flex-wrap justify-content-between gap-2">
+                                <span><i class="bi bi-geo-alt me-1"></i><span data-cte-mirror="default_location" data-cte-placeholder="Ort im Meta-Inspektor">{% if o %}{{ o.default_location }}{% endif %}</span></span>
+                                <span><i class="bi bi-clock me-1"></i>{{ o.default_duration_minutes|default:120 }} Min.</span>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </div>
+
+        {# Zone 3: Collapsible Meta-Inspector #}
+        <aside class="ds-cte-inspector card shadow-sm" data-cte-inspector="1">
+            <div class="card-header py-2 px-3">
+                <span class="small fw-semibold"><i class="bi bi-sliders2 me-1"></i>{% trans "Programm, Dozent & Preise" %}</span>
+            </div>
+            <div class="card-body p-3 d-flex flex-column gap-3 small">
+                {% if can_approve_program %}
+                <div class="ds-risk-public">
+                    <div class="form-check form-switch m-0">
+                        <input class="form-check-input" type="checkbox" name="show_in_program" value="1" id="cteOffShowProg" {% if is_published %}checked{% endif %}>
+                        <label class="form-check-label fw-semibold" for="cteOffShowProg"><i class="bi bi-globe2 me-1"></i>Im öffentlichen Programm anzeigen</label>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" name="is_active" value="1" id="cteOffActive" {% if not o or o.is_active %}checked{% endif %}>
+                    <label class="form-check-label fw-semibold" for="cteOffActive">Aktiv (Auswahl &amp; Programm)</label>
+                </div>
+
+                <div class="row g-2">
+                    <div class="col-8">
+                        <label class="form-label fw-semibold mb-1">Programm</label>
+                        <select name="program" class="form-select form-select-sm">
+                            {% if not programs %}<option value="">— Ohne Programm —</option>{% endif %}
+                            {% for prog in programs %}
+                            <option value="{{ prog.id }}" {% if o and o.program_id == prog.id or not o and forloop.first %}selected{% endif %}>{{ prog.title }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label fw-semibold mb-1">Position</label>
+                        <input type="number" min="0" name="position" class="form-control form-control-sm" value="{{ o.position|default:0 }}">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="form-label fw-semibold mb-1">Kategorie</label>
+                    <select name="category" class="form-select form-select-sm">
+                        <option value="">— Keine —</option>
+                        {% for c in categories %}<option value="{{ c.id }}" {% if o and o.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+                    </select>
+                </div>
+
+                <div class="border-top pt-2">
+                    <label class="form-label fw-semibold mb-1">Bild-Alt-Text (SEO)</label>
+                    <input type="text"
+                           id="cteOffAltText"
+                           data-cte-asset-alt="1"
+                           data-update-url-tpl="{% url 'design_studio:media_api_update' '00000000-0000-0000-0000-000000000000' %}"
+                           class="form-control form-control-sm"
+                           value="{{ image_alt }}"
+                           placeholder="Bildbeschreibung">
+                </div>
+
+                <div class="border-top pt-2 d-flex flex-column gap-2">
+                    <div>
+                        <label class="form-label fw-semibold mb-1">{{ cal_labels.instructor_label|default:"Dozent / Leitung" }}</label>
+                        {% if can_manage_offerings %}
+                        <select name="instructor_ref" class="form-select form-select-sm">
+                            <option value="">— Auswählen —</option>
+                            {% for p in instructors.lead %}<option value="{{ p.ref }}" {% if o and o.instructor_ref == p.ref %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
+                            {% for p in instructors.other %}<option value="{{ p.ref }}" {% if o and o.instructor_ref == p.ref %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
+                        </select>
+                        {% else %}
+                        <input type="hidden" name="instructor_ref" value="{{ own_instructor_ref }}">
+                        <input type="text" class="form-control form-control-sm" value="{{ own_instructor_name|default:request.user.username }}" readonly disabled>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <label class="form-label fw-semibold mb-1">{{ cal_labels.responsible_label|default:"Ansprechpartner" }}</label>
+                        <select name="responsible_ref" class="form-select form-select-sm">
+                            <option value="">— Auswählen —</option>
+                            {% for p in instructors.lead %}<option value="{{ p.ref }}" {% if o and o.responsible_ref == p.ref %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
+                            {% for p in instructors.other %}<option value="{{ p.ref }}" {% if o and o.responsible_ref == p.ref %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label fw-semibold mb-1">Verknüpfter Vertrag</label>
+                        <select name="contract_ref" class="form-select form-select-sm">
+                            <option value="">— Kein Vertrag —</option>
+                            {% for c in contract_options %}<option value="{{ c.ref }}" {% if o and o.contract_ref == c.ref %}selected{% endif %}>{{ c.label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label fw-semibold mb-1">Standard-Ort / Raum</label>
+                        <input type="text" name="default_location" data-cte-bind="default_location" class="form-control form-control-sm" value="{% if o %}{{ o.default_location }}{% endif %}" list="cteOffLocList">
+                        <datalist id="cteOffLocList">{% for l in location_options %}<option value="{{ l.label }}">{% endfor %}</datalist>
+                    </div>
+                </div>
+
+                {% localize off %}
+                <div class="border-top pt-2 row g-2">
+                    <div class="col-6">
+                        <label class="form-label fw-semibold mb-1">Gebühr (€)</label>
+                        <input type="number" step="0.01" name="fee_amount" class="form-control form-control-sm" value="{% if o and o.fee_amount is not None %}{{ o.fee_amount }}{% endif %}">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold mb-1">Nichtmitgl. (€)</label>
+                        <input type="number" step="0.01" name="fee_non_member" class="form-control form-control-sm" value="{% if o and o.fee_non_member is not None %}{{ o.fee_non_member }}{% endif %}">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold mb-1">Ermäßigt (€)</label>
+                        <input type="number" step="0.01" name="fee_reduced" class="form-control form-control-sm" value="{% if o and o.fee_reduced is not None %}{{ o.fee_reduced }}{% endif %}">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold mb-1">Honorar (€)</label>
+                        <input type="number" step="0.01" name="honorarium_amount" class="form-control form-control-sm" value="{% if o and o.honorarium_amount is not None %}{{ o.honorarium_amount }}{% endif %}">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label fw-semibold mb-1">Dauer (Min)</label>
+                        <input type="number" name="default_duration_minutes" class="form-control form-control-sm" value="{{ o.default_duration_minutes|default:120 }}">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label fw-semibold mb-1">Min TN</label>
+                        <input type="number" name="min_participants" class="form-control form-control-sm" value="{% if o and o.min_participants %}{{ o.min_participants }}{% endif %}">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label fw-semibold mb-1">Max TN</label>
+                        <input type="number" name="max_participants" class="form-control form-control-sm" value="{% if o and o.max_participants %}{{ o.max_participants }}{% endif %}">
+                    </div>
+                </div>
+                {% endlocalize %}
+            </div>
+        </aside>
+    </form>
+</div>
+{% endblock %}
