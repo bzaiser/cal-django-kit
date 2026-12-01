@@ -99,6 +99,13 @@ class OfferingTemplate(models.Model):
     slug = models.SlugField(max_length=180, blank=True)
     image = models.FileField(upload_to="cal_kit/offerings/%Y/%m/", blank=True, null=True)
     image_url = models.URLField(blank=True, default="")
+    media_asset = models.ForeignKey(
+        "design_studio.MediaAsset",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
     description = models.TextField(blank=True, default="")
     bring_along_note = models.TextField(blank=True, default="")
     material_note = models.CharField(max_length=200, blank=True, default="")
@@ -143,6 +150,12 @@ class OfferingTemplate(models.Model):
 
     @property
     def resolved_image_url(self) -> str:
+        if self.media_asset_id:
+            try:
+                if self.media_asset and self.media_asset.url:
+                    return self.media_asset.url
+            except Exception:
+                pass
         if self.image:
             try:
                 return self.image.url
@@ -189,6 +202,13 @@ class CalendarEvent(models.Model):
     max_participants = models.PositiveIntegerField(null=True, blank=True)
     description = models.TextField(blank=True, default="")
     image = models.FileField(upload_to="cal_kit/events/%Y/%m/", blank=True, null=True)
+    media_asset = models.ForeignKey(
+        "design_studio.MediaAsset",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
     color_state = models.PositiveSmallIntegerField(default=1)
     icon = models.CharField(max_length=40, blank=True, default="")
     reminder_minutes = models.PositiveIntegerField(null=True, blank=True)
@@ -217,6 +237,12 @@ class CalendarEvent(models.Model):
 
     @property
     def resolved_image_url(self) -> str:
+        if self.media_asset_id:
+            try:
+                if self.media_asset and self.media_asset.url:
+                    return self.media_asset.url
+            except Exception:
+                pass
         if self.image:
             try:
                 return self.image.url

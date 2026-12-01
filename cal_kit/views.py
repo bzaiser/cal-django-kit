@@ -538,9 +538,21 @@ def save_event_view(request):
         raw_mp = (request.POST.get("max_participants") or "").strip()
         ev.max_participants = int(raw_mp) if raw_mp.isdigit() and int(raw_mp) > 0 else None
     ev.description = (request.POST.get("description") or "").strip()
-    if request.POST.get("remove_image") == "1" and ev.image:
-        ev.image.delete(save=False)
-        ev.image = None
+    if "media_asset_id" in request.POST:
+        raw_maid = (request.POST.get("media_asset_id") or "").strip()
+        if raw_maid:
+            try:
+                from design_studio.models import MediaAsset
+                ev.media_asset = MediaAsset.objects.filter(pk=raw_maid).first()
+            except Exception:
+                pass
+        else:
+            ev.media_asset = None
+    if request.POST.get("remove_image") == "1":
+        if ev.image:
+            ev.image.delete(save=False)
+            ev.image = None
+        ev.media_asset = None
     if "image" in request.FILES:
         ev.image = request.FILES["image"]
     try:
@@ -865,10 +877,21 @@ def offering_list_view(request):
         elif not pk and tpl.position == 0:
             max_pos = OfferingTemplate.objects.order_by("-position").values_list("position", flat=True).first() or 0
             tpl.position = max_pos + 10
+        if "media_asset_id" in request.POST:
+            raw_maid = (request.POST.get("media_asset_id") or "").strip()
+            if raw_maid:
+                try:
+                    from design_studio.models import MediaAsset
+                    tpl.media_asset = MediaAsset.objects.filter(pk=raw_maid).first()
+                except Exception:
+                    pass
+            else:
+                tpl.media_asset = None
         if request.FILES.get("image"):
             tpl.image = request.FILES["image"]
         elif request.POST.get("remove_image") == "1":
             tpl.image = None
+            tpl.media_asset = None
         if "image_url" in request.POST:
             tpl.image_url = (request.POST.get("image_url") or "").strip()[:200]
         tpl.save()
