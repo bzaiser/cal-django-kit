@@ -4,7 +4,7 @@
 {% block title %}{% if ev %}{{ ev.title }} – Termin-Editor{% else %}Neuer Termin – Editor{% endif %}{% endblock %}
 
 {% block content %}
-<div class="ds-cte-shell ds-cte-inspector-collapsed" data-cte-shell="1">
+<div class="ds-cte-shell" data-cte-shell="1">
     <script type="application/json" data-cte-initial-asset>{{ initial_asset_json|safe }}</script>
 
     {% include "design_studio/components/cte_toolbar.html" with back_url=back_url back_label="Kalender" status_target="#cteEvPublic" is_published=is_published pub_label="Öffentlich" draft_label="Intern / Entwurf" show_card_sizes=True live_url=live_url %}

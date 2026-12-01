@@ -4,7 +4,7 @@
 {% block title %}{% if o %}{{ o.title }} – Programm-Editor{% else %}Neues Angebot – Editor{% endif %}{% endblock %}
 
 {% block content %}
-<div class="ds-cte-shell ds-cte-inspector-collapsed" data-cte-shell="1">
+<div class="ds-cte-shell" data-cte-shell="1">
     <script type="application/json" data-cte-initial-asset>{{ initial_asset_json|safe }}</script>
 
     {% include "design_studio/components/cte_toolbar.html" with back_url=back_url back_label=cal_labels.offerings_tab|default:"Angebote" status_target="#cteOffShowProg" is_published=is_published pub_label="Im Programm" draft_label="Entwurf" show_card_sizes=True live_url=live_url %}
