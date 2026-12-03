@@ -411,7 +411,7 @@
                 </button>
                 {% else %}
                 <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 me-1" id="calManageCatsBtn">
-                    <i class="bi bi-gear me-1"></i>{% trans "Kalender anlegen (z. B. Vereinstermine)" %}
+                    <i class="bi bi-gear me-1"></i>{% if ds_is_npo_profile %}{% trans "Kalender anlegen (z. B. Vereinstermine)" %}{% else %}{% trans "Kalender anlegen (z. B. Teamtermine)" %}{% endif %}
                 </button>
                 {% endif %}
                 {% endif %}
@@ -669,7 +669,7 @@
                                 <button type="button" class="cal-icon-btn active" data-icon="" title="{% trans 'Automatisch anhand Titel/Kategorie' %}">Auto</button>
                                 <button type="button" class="cal-icon-btn" data-icon="none" title="{% trans 'Kein Symbol anzeigen' %}">Ohne</button>
                                 <button type="button" class="cal-icon-btn" data-icon="bi-people-fill" title="{% trans 'Besprechung' %}"><i class="bi bi-people-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-briefcase-fill" title="{% trans 'Vorstandssitzung / Gremium' %}"><i class="bi bi-briefcase-fill"></i></button>
+                                <button type="button" class="cal-icon-btn" data-icon="bi-briefcase-fill" title="{% if ds_is_npo_profile %}{% trans 'Vorstandssitzung / Gremium' %}{% else %}{% trans 'Meeting / Gremium' %}{% endif %}"><i class="bi bi-briefcase-fill"></i></button>
                                 <button type="button" class="cal-icon-btn" data-icon="bi-megaphone-fill" title="{% trans 'Versammlung / Info' %}"><i class="bi bi-megaphone-fill"></i></button>
                                 <button type="button" class="cal-icon-btn" data-icon="bi-mortarboard-fill" title="{% trans 'Kurs / Seminar' %}"><i class="bi bi-mortarboard-fill"></i></button>
                                 <button type="button" class="cal-icon-btn" data-icon="bi-easel-fill" title="{% trans 'Workshop / Vortrag' %}"><i class="bi bi-easel-fill"></i></button>
@@ -802,7 +802,7 @@
                     <div class="mb-3">
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="is_shared" id="calCatShared">
-                            <label class="form-check-label small" for="calCatShared">{% trans "Geteilter Vereins-/Team-Kalender (für alle Mitglieder sichtbar)" %}</label>
+                            <label class="form-check-label small" for="calCatShared">{% if ds_is_npo_profile %}{% trans "Geteilter Vereins-/Team-Kalender (für alle Mitglieder sichtbar)" %}{% else %}{% trans "Geteilter Team-Kalender (für alle Benutzer sichtbar)" %}{% endif %}</label>
                         </div>
                         <div class="ds-risk-public mt-2">
                             <div class="form-check m-0">

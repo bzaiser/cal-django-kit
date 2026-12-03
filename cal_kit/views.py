@@ -905,7 +905,7 @@ def offering_list_view(request):
         tpl.save()
         if not can_approve:
             _notify_program_approvers(tpl, request.user)
-            msg = f"{cal_labels['offering_singular']} „{tpl.title}“ gespeichert – wartet auf Freigabe durch Vorstand / Kunstbeirat."
+            msg = f"{cal_labels['offering_singular']} „{tpl.title}“ gespeichert – wartet auf Freigabe durch Leitung / Redaktion."
             if request.headers.get("X-Requested-With") == "XMLHttpRequest":
                 from django.urls import reverse
                 return JsonResponse({"ok": True, "pk": tpl.id, "edit_url": reverse("cal_kit:offering_editor_edit", args=[tpl.id]), "message": msg})
@@ -1719,7 +1719,7 @@ def event_credit_note_pdf_view(request, pk):
         except Exception:
             pass
 
-    org_name = getattr(settings, "DESIGN_STUDIO_APP_NAME", "Verein / Akademie")
+    org_name = getattr(settings, "DESIGN_STUDIO_APP_NAME", "Organisation")
     if apps.is_installed("site_kit"):
         try:
             from site_kit.models import SiteConfig
