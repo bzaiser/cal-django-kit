@@ -793,6 +793,21 @@ class CalKitTests(TestCase):
         self.assertEqual(tpl.approval_status, "approved")
         self.assertTrue(tpl.show_in_program)
 
+    def test_offering_form_modal_shows_media_asset_preview_and_remove_checkbox(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from design_studio.models import MediaAsset
+        from cal_kit.models import OfferingTemplate
+
+        asset = MediaAsset.objects.create(
+            title="Kurs-Titelbild",
+            file=SimpleUploadedFile("kurs_asset.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 32, content_type="image/png"),
+        )
+        o = OfferingTemplate.objects.create(user=self.user, title="Mediathek-Kurs", media_asset=asset, is_active=True)
+        res = self.client.get("/calendar/offerings/")
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, asset.url)
+        self.assertContains(res, f'id="remImg-{o.id}"')
+
 
 if __name__ == "__main__":
     from django.test.runner import DiscoverRunner

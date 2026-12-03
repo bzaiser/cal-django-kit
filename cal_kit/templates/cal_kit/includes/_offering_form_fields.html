@@ -93,10 +93,10 @@
                 <div class="col-12 col-md-6">
                     <label class="form-label small fw-semibold mb-1">Bild hochladen</label>
                     <input type="file" name="image" accept="image/*" class="form-control form-control-sm">
-                    {% if o and o.image %}
+                    {% if o and o.resolved_image_url %}
                     <div class="d-flex align-items-center gap-2 mt-1 flex-wrap">
-                        <img src="{{ o.image.url }}" alt="{{ o.title }}" class="rounded border object-fit-cover" style="width: 36px; height: 36px;">
-                        <span class="small text-muted text-truncate" style="max-width: 160px;">{{ o.image.name }}</span>
+                        <img src="{{ o.resolved_image_url }}" alt="{{ o.title }}" class="rounded border object-fit-cover" style="width: 36px; height: 36px;">
+                        <span class="small text-muted text-truncate" style="max-width: 160px;">{% if o.media_asset %}{{ o.media_asset.title|default:"Mediathek-Bild" }}{% elif o.image %}{{ o.image.name }}{% else %}{{ o.image_url }}{% endif %}</span>
                         <div class="form-check ms-auto mb-0">
                             <input type="checkbox" name="remove_image" value="1" id="remImg-{{ o.id }}" class="form-check-input">
                             <label class="form-check-label small text-danger" for="remImg-{{ o.id }}">Entfernen</label>
