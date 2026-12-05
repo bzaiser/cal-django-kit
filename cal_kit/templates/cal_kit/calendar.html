@@ -544,7 +544,7 @@
                                 <div>
                                     <label class="form-label small mb-1">{% trans "Eigenes Termin-Bild (überschreibt Vorlagen-Bild)" %}</label>
                                     {% include "design_studio/components/media_picker_field.html" with field_name="media_asset_id" asset=None category="cards" orientation="landscape" uid="cal-ev" %}
-                                    <input type="file" name="image" id="calEvImageInput" accept="image/*" class="form-control form-control-sm mt-1">
+                                    <input type="file" name="image" id="calEvImageInput" accept="image/*" class="form-control form-control-sm mt-1" data-ds-crop="cards:landscape">
                                     <div id="calEvImagePreviewWrap" class="d-none mt-2 d-flex align-items-center justify-content-between gap-2 border rounded-2 p-2 bg-body">
                                         <img id="calEvImagePreview" src="" alt="" class="rounded-2 object-fit-cover" style="width: 60px; height: 42px;">
                                         <div class="form-check mb-0" id="calEvRemoveImageWrap">
