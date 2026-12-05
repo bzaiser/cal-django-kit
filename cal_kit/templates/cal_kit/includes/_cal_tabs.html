@@ -1,10 +1,5 @@
 {% if can_access_offerings or can_access_billing %}
 <ul class="nav nav-tabs ds-tabs" role="tablist">
-    <li class="nav-item" role="presentation">
-        <a class="nav-link {% if cal_active_tab == 'calendar' %}active{% endif %}" href="{% url 'cal_kit:calendar' %}">
-            <i class="bi bi-calendar3 me-1"></i>{{ cal_labels.calendar_tab|default:"Kalender" }}
-        </a>
-    </li>
     {% if can_access_offerings %}
     <li class="nav-item" role="presentation">
         <a class="nav-link {% if cal_active_tab == 'offerings' %}active{% endif %}" href="{% url 'cal_kit:offering_list' %}">
@@ -19,5 +14,18 @@
         </a>
     </li>
     {% endif %}
+    {% url 'site_kit:program_print_studio' as ds_print_studio_url %}
+    {% if ds_print_studio_url %}
+    <li class="nav-item" role="presentation">
+        <a class="nav-link" href="{{ ds_print_studio_url }}">
+            <i class="bi bi-printer me-1"></i>Programme &amp; Druck-Studio
+        </a>
+    </li>
+    {% endif %}
+    <li class="nav-item ms-auto" role="presentation">
+        <a class="nav-link" href="{% url 'cal_kit:calendar' %}">
+            <i class="bi bi-calendar3 me-1"></i>{{ cal_labels.calendar_tab|default:"Zum Kalender" }}
+        </a>
+    </li>
 </ul>
 {% endif %}
