@@ -1146,6 +1146,7 @@ def offering_duplicate_view(request, pk):
         suffix = f" - Kopie {n}"
         new_title = f"{tpl.title[:160 - len(suffix)]}{suffix}"
         n += 1
+    can_approve = _can_approve_program(request.user)
     dup = OfferingTemplate(
         user=request.user,
         category=tpl.category,
@@ -1167,10 +1168,12 @@ def offering_duplicate_view(request, pk):
         fee_non_member=tpl.fee_non_member,
         fee_reduced=tpl.fee_reduced,
         honorarium_amount=tpl.honorarium_amount,
-        show_in_program=tpl.show_in_program,
+        show_in_program=tpl.show_in_program if can_approve else False,
+        approval_status=tpl.approval_status if can_approve else "pending",
         is_active=True,
         position=tpl.position + 1,
         image_url=tpl.image_url,
+        media_asset=tpl.media_asset,
     )
     if tpl.image:
         try:
