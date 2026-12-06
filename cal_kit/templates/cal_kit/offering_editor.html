@@ -34,12 +34,10 @@
                                                   placeholder="Hier Kurs- oder Angebots-Titel eingeben…">{% if o %}{{ o.title }}{% endif %}</textarea>
                                         <span class="ds-cte-counter" data-max="90"></span>
                                     </div>
-                                    <div class="small text-muted mb-2" data-cte-mirror="instructor_name" data-cte-placeholder="Dozent / Leitung im Meta-Inspektor wählen">
-                                        {% if o and o.instructor_name %}mit <strong>{{ o.instructor_name }}</strong>{% endif %}
+                                    <div class="small text-muted mb-2">
+                                        <span class="{% if not o or not o.instructor_name %}d-none{% endif %}" data-cte-mirror-prefix="instructor_name">mit </span><strong data-cte-mirror="instructor_name" data-cte-placeholder="Dozent / Leitung im Meta-Inspektor wählen">{% if o and o.instructor_name %}{{ o.instructor_name }}{% endif %}</strong>
                                     </div>
-                                    {% if o and o.category %}
-                                    <span class="badge bg-body-secondary text-body border">{{ o.category.name }}</span>
-                                    {% endif %}
+                                    <span class="badge bg-body-secondary text-body border{% if not o or not o.category %} d-none{% endif %}" data-cte-mirror="category" data-cte-hide-empty="1">{% if o and o.category %}{{ o.category.name }}{% endif %}</span>
                                 </div>
                                 <div class="col-12 col-sm-5">
                                     {% include "design_studio/components/cte_image_slot.html" with slot_id="primary" category="cards" orientation=image_orientation size="m" image_url=image_url image_alt=image_alt target_id="#cteOffAssetId" remove_flag="#cteOffRemoveImg" alt_target="#cteOffAltText" placeholder_label="Angebotsbild wählen" %}
@@ -78,7 +76,7 @@
 
                             <div class="border-top pt-3 small text-muted d-flex flex-wrap justify-content-between gap-2">
                                 <span><i class="bi bi-geo-alt me-1"></i><span data-cte-mirror="default_location" data-cte-placeholder="Ort im Meta-Inspektor">{% if o %}{{ o.default_location }}{% endif %}</span></span>
-                                <span><i class="bi bi-clock me-1"></i>{{ o.default_duration_minutes|default:120 }} Min.</span>
+                                <span><i class="bi bi-clock me-1"></i><span data-cte-mirror="default_duration_minutes" data-cte-placeholder="120">{{ o.default_duration_minutes|default:120 }}</span> Min.</span>
                             </div>
                         </div>
                     </article>
@@ -124,7 +122,7 @@
 
                 <div>
                     <label class="form-label fw-semibold mb-1">Kategorie</label>
-                    <select name="category" class="form-select form-select-sm">
+                    <select name="category" data-cte-bind="category" data-cte-bind-text="1" class="form-select form-select-sm">
                         <option value="">— Keine —</option>
                         {% for c in categories %}<option value="{{ c.id }}" {% if o and o.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
                     </select>
@@ -145,10 +143,10 @@
                     <div>
                         <label class="form-label fw-semibold mb-1">{{ cal_labels.instructor_label|default:"Dozent / Leitung" }}</label>
                         {% if can_manage_offerings %}
-                        <select name="instructor_ref" class="form-select form-select-sm">
+                        <select name="instructor_ref" data-cte-bind="instructor_name" data-cte-bind-text="1" class="form-select form-select-sm">
                             <option value="">— Auswählen —</option>
-                            {% for p in instructors.lead %}<option value="{{ p.ref }}" {% if o and o.instructor_ref == p.ref %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
-                            {% for p in instructors.other %}<option value="{{ p.ref }}" {% if o and o.instructor_ref == p.ref %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
+                            {% for p in instructors.lead %}<option value="{{ p.ref }}" data-cte-label="{{ p.name }}" {% if o and o.instructor_ref == p.ref %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
+                            {% for p in instructors.other %}<option value="{{ p.ref }}" data-cte-label="{{ p.name }}" {% if o and o.instructor_ref == p.ref %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
                         </select>
                         {% else %}
                         <input type="hidden" name="instructor_ref" value="{{ own_instructor_ref }}">
@@ -197,7 +195,7 @@
                     </div>
                     <div class="col-4">
                         <label class="form-label fw-semibold mb-1">Dauer (Min)</label>
-                        <input type="number" name="default_duration_minutes" class="form-control form-control-sm" value="{{ o.default_duration_minutes|default:120 }}">
+                        <input type="number" name="default_duration_minutes" data-cte-bind="default_duration_minutes" class="form-control form-control-sm" value="{{ o.default_duration_minutes|default:120 }}">
                     </div>
                     <div class="col-4">
                         <label class="form-label fw-semibold mb-1">Min TN</label>

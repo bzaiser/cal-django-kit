@@ -346,7 +346,7 @@ def _get_domain_instructors():
             elif p.company:
                 meta.append(p.company)
             label = f"{p.full_name} – {' · '.join(meta)}" if meta else p.full_name
-            entry = {"ref": f"person:{p.id}", "label": label}
+            entry = {"ref": f"person:{p.id}", "name": p.full_name, "label": label}
             is_lead = any(any(kw in rn.lower() for kw in lead_keywords) for rn in role_names) or bool(p.is_public)
             if is_lead:
                 lead.append(entry)
