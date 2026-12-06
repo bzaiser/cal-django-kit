@@ -1184,7 +1184,7 @@ def offering_duplicate_view(request, pk):
             pass
     dup.save()
     messages.success(request, f"Kopie „{dup.title}“ angelegt.")
-    return redirect("cal_kit:offering_list")
+    return redirect(f"{reverse('cal_kit:offering_list')}#offering-{dup.id}")
 
 
 @login_required

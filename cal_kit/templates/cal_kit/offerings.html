@@ -76,9 +76,10 @@
     </div>
 </form>
 
+<style>.cal-offering-card { scroll-margin-top: 5rem; } .cal-offering-card:target > .card { outline: 2px solid var(--bs-primary); box-shadow: 0 0 0 .25rem rgba(var(--bs-primary-rgb), .18) !important; }</style>
 <div class="row g-3" id="calOfferingsGrid">
     {% for o in offerings %}
-    <div class="col-12 col-lg-6 cal-offering-card" data-id="{{ o.id }}">
+    <div class="col-12 col-lg-6 cal-offering-card" id="offering-{{ o.id }}" data-id="{{ o.id }}">
         <div class="card shadow-sm h-100 {% if not o.is_active %}opacity-75{% endif %}">
             <div class="card-body p-3 d-flex flex-column justify-content-between gap-2">
                 <div class="d-flex justify-content-between align-items-start gap-3">
