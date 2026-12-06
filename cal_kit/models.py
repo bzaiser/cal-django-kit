@@ -49,10 +49,16 @@ class Program(models.Model):
         ("compact_uniform", "Kompakt mit „Mehr lesen“"),
         ("auto", "Automatisch (Inhaltshöhe)"),
     ]
+    STATUS_CHOICES = [
+        ("draft", "Entwurf (intern)"),
+        ("preview", "Vorschau (öffentlich)"),
+        ("published", "Freigegeben"),
+    ]
     title = models.CharField(max_length=140)
     slug = models.SlugField(max_length=160, unique=True, blank=True)
     description = models.TextField(blank=True, default="")
     card_mode = models.CharField(max_length=24, choices=CARD_MODE_CHOICES, default="equal_max")
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="published", db_index=True)
     show_in_nav = models.BooleanField(default=True)
     is_public = models.BooleanField(default=True)
     is_featured = models.BooleanField(default=False)
