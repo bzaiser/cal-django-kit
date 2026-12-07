@@ -13,6 +13,7 @@
         {% csrf_token %}
         <input type="hidden" name="pk" value="{% if ev %}{{ ev.id }}{% endif %}">
         <input type="hidden" name="form_has_public_flag" value="1">
+        <input type="hidden" name="form_has_highlight_flag" value="1">
         <input type="hidden" name="form_has_instructor" value="1">
         <input type="hidden" name="form_has_registration" value="1">
         <input type="hidden" name="media_asset_id" id="cteEvAssetId" data-cte-primary-asset-id="1" value="{% if ev and ev.media_asset_id %}{{ ev.media_asset_id }}{% endif %}">

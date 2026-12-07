@@ -236,11 +236,11 @@ def events_json_view(request):
         recurrence_rule="none",
         end_at__gte=window_start,
         start_at__lte=window_end,
-    ).select_related("category", "offering_template").distinct()
+    ).select_related("category", "offering_template", "media_asset").distinct()
     recurring = CalendarEvent.objects.filter(
         visible_filter,
         start_at__lte=window_end,
-    ).exclude(recurrence_rule="none").prefetch_related("exceptions").select_related("category", "offering_template").distinct()
+    ).exclude(recurrence_rule="none").prefetch_related("exceptions").select_related("category", "offering_template", "media_asset").distinct()
 
     if cat_filter is not None:
         non_recurring = non_recurring.filter(cat_filter)
@@ -289,7 +289,10 @@ def events_json_view(request):
                 "category_name": ev.category.name if ev.category else "",
                 "offering_template_id": ev.offering_template_id,
                 "image_url": ev.resolved_image_url,
-                "has_own_image": bool(ev.image),
+                "media_asset_id": str(ev.media_asset_id) if ev.media_asset_id else "",
+                "media_asset_title": ev.media_asset.title if ev.media_asset else "",
+                "media_asset_thumb": ev.media_asset.thumb_url if ev.media_asset else "",
+                "has_own_image": bool(ev.image or ev.media_asset_id),
                 "read_only": (
                     ev.user_id != request.user.id
                     and not is_shared_editor
@@ -492,21 +495,25 @@ def save_event_view(request):
     ev.start_at = start_dt
     ev.end_at = end_dt
     ev.all_day = bool(request.POST.get("all_day"))
-    ev.is_reminder = bool(request.POST.get("is_reminder"))
+    if "is_reminder" in request.POST or "form_has_reminder_flag" in request.POST:
+        ev.is_reminder = bool(request.POST.get("is_reminder"))
     can_shared = _has_shared_editor_access(request.user) or getattr(request.user, "is_staff", False)
     if "is_public" in request.POST or "form_has_public_flag" in request.POST:
         ev.is_public = bool(request.POST.get("is_public")) if _can_approve_program(request.user) else False
-    if "is_featured" in request.POST or "form_has_public_flag" in request.POST or "highlight_label" in request.POST:
-        ev.is_featured = bool(request.POST.get("is_featured")) if _can_approve_program(request.user) else False
-        ev.highlight_label = (request.POST.get("highlight_label") or "").strip()[:32]
-    raw_rem = (request.POST.get("reminder_minutes") or "").strip()
-    if raw_rem.isdigit():
-        ev.reminder_minutes = min(10080, int(raw_rem))
-    else:
-        ev.reminder_minutes = None
-    ev.reminder_sent = False
+    if "form_has_highlight_flag" in request.POST or "is_featured" in request.POST or "highlight_label" in request.POST:
+        if _can_approve_program(request.user):
+            ev.is_featured = bool(request.POST.get("is_featured"))
+            ev.highlight_label = (request.POST.get("highlight_label") or "").strip()[:32]
+    if "reminder_minutes" in request.POST:
+        raw_rem = (request.POST.get("reminder_minutes") or "").strip()
+        if raw_rem.isdigit():
+            ev.reminder_minutes = min(10080, int(raw_rem))
+        else:
+            ev.reminder_minutes = None
+        ev.reminder_sent = False
     ev.location = (request.POST.get("location") or "").strip()[:140]
-    ev.resource_ref = (request.POST.get("resource_ref") or "").strip()[:64]
+    if "resource_ref" in request.POST:
+        ev.resource_ref = (request.POST.get("resource_ref") or "").strip()[:64]
     if not can_shared:
         own_ref, own_name = _resolve_own_instructor(request.user)
         ev.instructor_ref = own_ref
@@ -560,32 +567,40 @@ def save_event_view(request):
         ev.media_asset = None
     if "image" in request.FILES:
         ev.image = request.FILES["image"]
-    try:
-        ev.color_state = max(1, min(8, int(request.POST.get("color_state") or 1)))
-    except (TypeError, ValueError):
-        ev.color_state = 1
-    raw_icon = (request.POST.get("icon") or "").strip()[:40]
-    ev.icon = raw_icon if (raw_icon.startswith("bi-") or raw_icon == "none") else ""
-
-    rule = (request.POST.get("recurrence_rule") or "none").strip()
-    ev.recurrence_rule = rule if rule in dict(RECURRENCE_CHOICES) else "none"
-    try:
-        ev.recurrence_interval = max(1, min(99, int(request.POST.get("recurrence_interval") or 1)))
-    except (TypeError, ValueError):
-        ev.recurrence_interval = 1
-    until_raw = (request.POST.get("recurrence_until") or "").strip()
-    if until_raw:
+    if "color_state" in request.POST:
         try:
-            ev.recurrence_until = datetime.fromisoformat(until_raw).date()
-        except Exception:
+            ev.color_state = max(1, min(8, int(request.POST.get("color_state") or 1)))
+        except (TypeError, ValueError):
+            ev.color_state = 1
+    if "icon" in request.POST:
+        raw_icon = (request.POST.get("icon") or "").strip()[:40]
+        ev.icon = raw_icon if (raw_icon.startswith("bi-") or raw_icon == "none") else ""
+
+    if "recurrence_rule" in request.POST:
+        rule = (request.POST.get("recurrence_rule") or "none").strip()
+        ev.recurrence_rule = rule if rule in dict(RECURRENCE_CHOICES) else "none"
+    if "recurrence_interval" in request.POST:
+        try:
+            ev.recurrence_interval = max(1, min(99, int(request.POST.get("recurrence_interval") or 1)))
+        except (TypeError, ValueError):
+            ev.recurrence_interval = 1
+    if "recurrence_until" in request.POST:
+        until_raw = (request.POST.get("recurrence_until") or "").strip()
+        if until_raw:
+            try:
+                ev.recurrence_until = datetime.fromisoformat(until_raw).date()
+            except Exception:
+                ev.recurrence_until = None
+        else:
             ev.recurrence_until = None
-    else:
-        ev.recurrence_until = None
 
     # BYDAY weekdays (comma-sep digits 0-6)
-    raw_wd = (request.POST.get("recurrence_weekdays") or "").strip()
-    valid_wd = [d for d in raw_wd.split(",") if d.strip().isdigit() and 0 <= int(d.strip()) <= 6]
-    ev.recurrence_weekdays = ",".join(valid_wd) if ev.recurrence_rule == "weekly" else ""
+    if "recurrence_weekdays" in request.POST:
+        raw_wd = (request.POST.get("recurrence_weekdays") or "").strip()
+        valid_wd = [d for d in raw_wd.split(",") if d.strip().isdigit() and 0 <= int(d.strip()) <= 6]
+        ev.recurrence_weekdays = ",".join(valid_wd) if ev.recurrence_rule == "weekly" else ""
+    elif ev.recurrence_rule != "weekly":
+        ev.recurrence_weekdays = ""
     if ev.recurrence_rule == "custom":
         ev.custom_dates_json = _parse_custom_dates_from_post(request, ev.start_at, ev.end_at)
         if ev.custom_dates_json:

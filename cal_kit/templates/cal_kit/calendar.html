@@ -459,6 +459,8 @@
             {% csrf_token %}
             <input type="hidden" name="pk" id="calEvPk" value="">
             <input type="hidden" name="form_has_public_flag" value="1">
+            <input type="hidden" name="form_has_highlight_flag" value="1">
+            <input type="hidden" name="form_has_reminder_flag" value="1">
             <input type="hidden" name="form_has_instructor" value="1">
             <input type="hidden" name="form_has_registration" value="1">
             <input type="hidden" name="resource_ref" id="calEvResourceRef" value="">
@@ -657,6 +659,22 @@
                                         <input type="checkbox" name="is_public" id="calEvIsPublic" class="form-check-input">
                                         <label class="form-check-label small fw-semibold" for="calEvIsPublic"><i class="bi bi-globe2 me-1 text-warning-emphasis"></i>{% trans "Auf öffentlicher Webseite" %} <span class="badge text-bg-warning ms-1">{% trans "Öffentlich im Internet" %}</span></label>
                                     </div>
+                                    {% if can_approve_program %}
+                                    <div class="form-check mt-1 mb-0">
+                                        <input type="checkbox" name="is_featured" value="1" id="calEvIsFeatured" class="form-check-input">
+                                        <label class="form-check-label small fw-semibold" for="calEvIsFeatured"><i class="bi bi-star-fill text-warning me-1"></i>{% trans "Als Highlight hervorheben" %}</label>
+                                    </div>
+                                    <div class="mt-1">
+                                        <input type="text" name="highlight_label" id="calEvHighlightLabel" list="calEvHighlightPresets" maxlength="32" class="form-control form-control-sm" placeholder="{% trans 'Badge-Text (Standard: Highlight)' %}">
+                                        <datalist id="calEvHighlightPresets">
+                                            <option value="Highlight">
+                                            <option value="Tipp">
+                                            <option value="Neu">
+                                            <option value="Zusatztermin">
+                                            <option value="Wenige Plätze">
+                                        </datalist>
+                                    </div>
+                                    {% endif %}
                                     <div class="form-check mt-1 mb-0">
                                         <input type="checkbox" name="allow_registration" id="calEvAllowReg" class="form-check-input">
                                         <label class="form-check-label small" for="calEvAllowReg"><i class="bi bi-person-plus me-1"></i>{% trans "Online-Anmeldung erlauben" %}</label>
@@ -950,6 +968,10 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('calEvIsReminder').checked = !!opts.is_reminder;
         var pubEl = document.getElementById('calEvIsPublic');
         if (pubEl) pubEl.checked = !!opts.is_public;
+        var featEl = document.getElementById('calEvIsFeatured');
+        if (featEl) featEl.checked = !!opts.is_featured;
+        var hlEl = document.getElementById('calEvHighlightLabel');
+        if (hlEl) hlEl.value = opts.highlight_label || '';
         var regEl = document.getElementById('calEvAllowReg');
         if (regEl) regEl.checked = !!opts.allow_registration;
         var instEl = document.getElementById('calEvInstructorRef');
@@ -991,6 +1013,28 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         var otEl = document.getElementById('calEvOfferingTemplate');
         if (otEl) otEl.value = opts.offering_template_id ? String(opts.offering_template_id) : '';
+        var mpId = document.getElementById('dsMpId-cal-ev');
+        var mpWrap = document.getElementById('dsMpPreviewWrap-cal-ev');
+        var mpImg = document.getElementById('dsMpPreview-cal-ev');
+        var mpLbl = document.getElementById('dsMpLabel-cal-ev');
+        var mpMeta = document.getElementById('dsMpMeta-cal-ev');
+        var mpClr = document.getElementById('dsMpClear-cal-ev');
+        if (mpId) mpId.value = opts.media_asset_id || '';
+        if (mpWrap && mpImg) {
+            if (opts.media_asset_id && (opts.media_asset_thumb || opts.image_url)) {
+                mpImg.src = opts.media_asset_thumb || opts.image_url;
+                if (mpLbl) mpLbl.textContent = opts.media_asset_title || 'Mediathek-Bild';
+                if (mpMeta) mpMeta.textContent = '';
+                mpWrap.classList.remove('d-none');
+                if (mpClr) mpClr.classList.remove('d-none');
+            } else {
+                mpImg.src = '';
+                if (mpLbl) mpLbl.textContent = '';
+                if (mpMeta) mpMeta.textContent = '';
+                mpWrap.classList.add('d-none');
+                if (mpClr) mpClr.classList.add('d-none');
+            }
+        }
         var imgInp = document.getElementById('calEvImageInput');
         if (imgInp) imgInp.value = '';
         var rmImg = document.getElementById('calEvRemoveImage');
@@ -1040,9 +1084,14 @@ document.addEventListener('DOMContentLoaded', function () {
             reminder_minutes: ext.reminder_minutes,
             is_reminder: !!ext.is_reminder,
             is_public: !!ext.is_public,
+            is_featured: !!ext.is_featured,
+            highlight_label: ext.highlight_label || '',
             allow_registration: !!ext.allow_registration,
             offering_template_id: ext.offering_template_id || '',
             image_url: ext.image_url || '',
+            media_asset_id: ext.media_asset_id || '',
+            media_asset_title: ext.media_asset_title || '',
+            media_asset_thumb: ext.media_asset_thumb || '',
             has_own_image: !!ext.has_own_image,
             instructor_ref: ext.instructor_ref || '',
             max_participants: ext.max_participants || '',
