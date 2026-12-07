@@ -53,6 +53,7 @@ class Program(models.Model):
         ("draft", "Entwurf (intern)"),
         ("preview", "Vorschau (öffentlich)"),
         ("published", "Freigegeben"),
+        ("archived", "Archiviert"),
     ]
     title = models.CharField(max_length=140)
     slug = models.SlugField(max_length=160, unique=True, blank=True)

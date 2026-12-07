@@ -13,6 +13,12 @@
         <div class="text-muted small">Vorlagen für das {{ cal_labels.program_title|default:"Programm" }} — Reihenfolge per Ziehen (<i class="bi bi-grip-vertical"></i>) oder Position festlegen</div>
     </div>
     <div class="d-flex flex-wrap gap-2">
+        {% url 'site_kit:manage' as site_manage_url %}
+        {% if site_manage_url %}
+        <a href="{{ site_manage_url }}?tab=programs" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+            <i class="bi bi-journals me-1"></i>Programme verwalten
+        </a>
+        {% endif %}
         {% url 'site_kit:program_print_studio' as print_studio_url %}
         {% if print_studio_url %}
         <a href="{{ print_studio_url }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
@@ -43,7 +49,7 @@
                 <select name="program" class="form-select form-select-sm" onchange="this.form.submit()">
                     <option value="">Alle Programme</option>
                     {% for prog in programs %}
-                    <option value="{{ prog.id }}" {% if program_filter == prog.id|stringformat:'s' %}selected{% endif %}>{{ prog.title }}</option>
+                    <option value="{{ prog.id }}" {% if program_filter == prog.id|stringformat:'s' %}selected{% endif %}>{{ prog.title }}{% if prog.status == 'draft' %} (Entwurf){% elif prog.status == 'preview' %} (Vorschau){% elif prog.status == 'archived' %} (Archiv){% endif %}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -69,7 +75,7 @@
             <div class="col-auto">
                 <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3"><i class="bi bi-funnel me-1"></i>Filtern</button>
                 {% if q or status_filter != 'active' or program_filter or category_filter or sort_by != 'position' %}
-                <a href="{% url 'cal_kit:offering_list' %}" class="btn btn-sm btn-link text-muted">Zurücksetzen</a>
+                <a href="{% url 'cal_kit:offering_list' %}?reset=1" class="btn btn-sm btn-link text-muted">Zurücksetzen</a>
                 {% endif %}
             </div>
         </div>

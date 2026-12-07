@@ -918,13 +918,43 @@ def offering_list_view(request):
             messages.success(request, msg)
         return redirect("cal_kit:offering_list")
 
-    status_filter = (request.GET.get("status") or "active").strip()
+    from urllib.parse import urlencode
+
+    _FILTER_KEYS = ("status", "program", "category", "sort", "q")
+    if request.GET.get("reset") == "1":
+        request.session.pop("cal_offerings_filters", None)
+        return redirect("cal_kit:offering_list")
+
+    if any(k in request.GET for k in _FILTER_KEYS):
+        status_filter = (request.GET.get("status") or "active").strip()
+        program_filter = (request.GET.get("program") or "").strip()
+        category_filter = (request.GET.get("category") or "").strip()
+        sort_by = (request.GET.get("sort") or "position").strip()
+        q = (request.GET.get("q") or "").strip()
+        request.session["cal_offerings_filters"] = {
+            "status": status_filter,
+            "program": program_filter,
+            "category": category_filter,
+            "sort": sort_by,
+            "q": q,
+        }
+    else:
+        saved = request.session.get("cal_offerings_filters")
+        if isinstance(saved, dict):
+            status_filter = (saved.get("status") or "active").strip()
+            program_filter = (saved.get("program") or "").strip()
+            category_filter = (saved.get("category") or "").strip()
+            sort_by = (saved.get("sort") or "position").strip()
+            q = (saved.get("q") or "").strip()
+        else:
+            status_filter = "active"
+            draft_prog = Program.objects.filter(status__in=("draft", "preview")).order_by("position", "id").first()
+            program_filter = str(draft_prog.id) if draft_prog else ""
+            category_filter = ""
+            sort_by = "position"
+            q = ""
     if status_filter not in ("active", "inactive", "all"):
         status_filter = "active"
-    program_filter = (request.GET.get("program") or "").strip()
-    category_filter = (request.GET.get("category") or "").strip()
-    sort_by = (request.GET.get("sort") or "position").strip()
-    q = (request.GET.get("q") or "").strip()
 
     sort_map = {
         "position": ("position", "title", "id"),
@@ -1110,7 +1140,7 @@ def offering_editor_view(request, pk=None):
         "image_orientation": image_orientation,
         "image_alt": image_alt,
         "initial_asset_json": json.dumps(initial_asset) if initial_asset else "null",
-        "back_url": reverse("cal_kit:offering_list"),
+        "back_url": _offerings_list_url(request, anchor_id=o.id if o else None),
         "live_url": live_url,
     })
 
@@ -1184,7 +1214,22 @@ def offering_duplicate_view(request, pk):
             pass
     dup.save()
     messages.success(request, f"Kopie „{dup.title}“ angelegt.")
-    return redirect(f"{reverse('cal_kit:offering_list')}#offering-{dup.id}")
+    return redirect(_offerings_list_url(request, anchor_id=dup.id))
+
+
+def _offerings_list_url(request, anchor_id=None):
+    from urllib.parse import urlencode
+    base = reverse("cal_kit:offering_list")
+    saved = request.session.get("cal_offerings_filters") if hasattr(request, "session") else None
+    params = {}
+    if isinstance(saved, dict):
+        for k in ("status", "program", "category", "sort", "q"):
+            v = (saved.get(k) or "").strip()
+            if v:
+                params[k] = v
+    qs = f"?{urlencode(params)}" if params else ""
+    frag = f"#offering-{anchor_id}" if anchor_id else ""
+    return f"{base}{qs}{frag}"
 
 
 @login_required
@@ -1200,7 +1245,7 @@ def offering_toggle_active_view(request, pk):
     next_url = (request.POST.get("next") or "").strip()
     if next_url.startswith("/"):
         return redirect(next_url)
-    return redirect("cal_kit:offering_list")
+    return redirect(_offerings_list_url(request, anchor_id=tpl.id))
 
 
 @login_required
@@ -1329,7 +1374,7 @@ def offering_approve_view(request, pk):
     tpl.is_active = True
     tpl.save(update_fields=["approval_status", "show_in_program", "is_active"])
     messages.success(request, f"„{tpl.title}“ freigegeben und im Programm veröffentlicht.")
-    return redirect("cal_kit:offering_list")
+    return redirect(_offerings_list_url(request, anchor_id=tpl.id))
 
 
 @login_required
@@ -1340,7 +1385,7 @@ def offering_delete_view(request, pk):
         return HttpResponse("Kein Zugriff.", status=403)
     tpl.delete()
     messages.success(request, "Vorlage gelöscht.")
-    return redirect("cal_kit:offering_list")
+    return redirect(_offerings_list_url(request))
 
 
 @login_required
