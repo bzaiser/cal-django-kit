@@ -222,6 +222,8 @@ class CalendarEvent(models.Model):
     reminder_sent = models.BooleanField(default=False)
     is_reminder = models.BooleanField(default=False)
     is_public = models.BooleanField(default=False)
+    is_featured = models.BooleanField(default=False, db_index=True)
+    highlight_label = models.CharField(max_length=32, blank=True, default="")
     recurrence_rule = models.CharField(
         max_length=16,
         choices=RECURRENCE_CHOICES,

@@ -275,6 +275,8 @@ def events_json_view(request):
                 "reminder_minutes": ev.reminder_minutes,
                 "is_reminder": ev.is_reminder,
                 "is_public": ev.is_public,
+                "is_featured": ev.is_featured,
+                "highlight_label": ev.highlight_label,
                 "all_day": ev.all_day,
                 "has_alarm": ev.reminder_minutes is not None,
                 "has_location": bool(ev.location),
@@ -494,6 +496,9 @@ def save_event_view(request):
     can_shared = _has_shared_editor_access(request.user) or getattr(request.user, "is_staff", False)
     if "is_public" in request.POST or "form_has_public_flag" in request.POST:
         ev.is_public = bool(request.POST.get("is_public")) if _can_approve_program(request.user) else False
+    if "is_featured" in request.POST or "form_has_public_flag" in request.POST or "highlight_label" in request.POST:
+        ev.is_featured = bool(request.POST.get("is_featured")) if _can_approve_program(request.user) else False
+        ev.highlight_label = (request.POST.get("highlight_label") or "").strip()[:32]
     raw_rem = (request.POST.get("reminder_minutes") or "").strip()
     if raw_rem.isdigit():
         ev.reminder_minutes = min(10080, int(raw_rem))
