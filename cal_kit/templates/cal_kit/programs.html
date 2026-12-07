@@ -1,0 +1,225 @@
+{% extends "design_studio/layouts/base.html" %}
+{% load i18n %}
+
+{% block title %}Programme verwalten{% endblock %}
+
+{% block content %}
+{% include "cal_kit/includes/_cal_tabs.html" %}
+<div class="ds-tab-panel">
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h3 class="fw-bold mb-0"><i class="bi bi-journals me-2 text-primary"></i>Programme verwalten</h3>
+        <div class="text-muted small">Programme anlegen, kopieren, als Entwurf oder Vorschau vorbereiten, freigeben und archivieren</div>
+    </div>
+    {% if has_site_kit %}
+    {% url 'site_kit:manage' as site_manage_url %}
+    {% if site_manage_url %}
+    <a href="{{ site_manage_url }}?tab=programs" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+        <i class="bi bi-globe2 me-1"></i>Web-Übersicht &amp; Layout
+    </a>
+    {% endif %}
+    {% endif %}
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-3">
+        <form method="post" class="row g-2 align-items-end">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Neues Programm (z. B. Jahresprogramm 2027)</label>
+                <input type="text" name="title" class="form-control form-control-sm" placeholder="Titel …" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Detail-Karten</label>
+                <select name="card_mode" class="form-select form-select-sm">
+                    {% for cm_k, cm_l in program_card_mode_choices %}
+                    <option value="{{ cm_k }}">{{ cm_l }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Status</label>
+                <select name="status" class="form-select form-select-sm">
+                    {% for st_k, st_l in program_status_choices %}
+                    <option value="{{ st_k }}" {% if st_k == 'draft' %}selected{% endif %}>{{ st_l }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">Position</label>
+                <input type="number" name="position" value="10" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-6">
+                <input type="text" name="description" class="form-control form-control-sm" placeholder="Kurzbeschreibung für die Programm-Kopfzeile (optional)">
+            </div>
+            <div class="col-md-4 small d-flex flex-wrap gap-3 align-items-center pb-1">
+                <label class="form-check-label fw-semibold"><input type="checkbox" name="is_featured" class="form-check-input me-1">Oben hervorheben</label>
+                <label class="form-check-label"><input type="checkbox" name="show_in_nav" class="form-check-input me-1" checked>Im Untermenü</label>
+            </div>
+            <div class="col-md-2 text-end">
+                <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 w-100"><i class="bi bi-plus-lg me-1"></i>Anlegen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="d-flex flex-column gap-3">
+{% for prog in active_programs %}
+<div class="card shadow-sm border-0">
+    <div class="card-body p-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-2 mb-3 border-bottom">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="fw-bold">{{ prog.title }}</span>
+                {% if prog.status == 'draft' %}
+                <span class="badge text-bg-warning">Entwurf (intern)</span>
+                {% elif prog.status == 'preview' %}
+                <span class="badge text-bg-info">Vorschau (öffentlich)</span>
+                {% else %}
+                <span class="badge text-bg-success">Freigegeben</span>
+                {% endif %}
+                <span class="badge bg-body-secondary text-body border">{{ prog.offering_count }} Vorlagen</span>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-1">
+                <a href="{% url 'cal_kit:offering_list' %}?program={{ prog.id }}" class="btn btn-sm btn-outline-primary rounded-pill px-2" title="Vorlagen dieses Programms bearbeiten">
+                    <i class="bi bi-collection me-1"></i>Vorlagen
+                </a>
+                <form method="post" class="d-inline" onsubmit="return confirm('Programm „{{ prog.title|escapejs }}“ inkl. aller {{ prog.offering_count }} aktiven Vorlagen als neuen Entwurf kopieren?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="duplicate">
+                    <input type="hidden" name="program_id" value="{{ prog.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-2" title="Komplettes Programm inkl. Vorlagen als Entwurf kopieren">
+                        <i class="bi bi-copy me-1"></i>Kopieren
+                    </button>
+                </form>
+                {% if has_site_kit %}
+                {% url 'site_kit:program_detail' prog.slug as prog_detail_url %}
+                {% if prog_detail_url %}
+                <a href="{{ prog_detail_url }}" target="_blank" class="btn btn-sm {% if prog.status == 'draft' %}btn-outline-warning{% else %}btn-outline-secondary{% endif %} rounded-pill px-2" title="{% if prog.status == 'draft' %}Interne Vorschau öffnen{% else %}Programm öffnen{% endif %}">
+                    <i class="bi bi-{% if prog.status == 'draft' %}eye{% else %}box-arrow-up-right{% endif %} me-1"></i>{% if prog.status == 'draft' %}Vorschau{% else %}Öffnen{% endif %}
+                </a>
+                {% endif %}
+                {% url 'site_kit:program_blocks_edit' prog.id as prog_blocks_url %}
+                {% if prog_blocks_url %}
+                <a href="{{ prog_blocks_url }}" class="btn btn-sm btn-outline-secondary rounded-pill px-2" title="Blöcke bearbeiten"><i class="bi bi-grid-1x2"></i></a>
+                {% endif %}
+                {% url 'site_kit:program_detail_print_studio' prog.slug as prog_print_url %}
+                {% if prog_print_url %}
+                <a href="{{ prog_print_url }}" class="btn btn-sm btn-outline-secondary rounded-pill px-2" title="Druck-Studio / PDF"><i class="bi bi-printer"></i></a>
+                {% endif %}
+                {% endif %}
+                <form method="post" class="d-inline" onsubmit="return confirm('Programm „{{ prog.title|escapejs }}“ ins Archiv verschieben? Es ist dann nicht mehr öffentlich sichtbar und kann jederzeit wiederhergestellt werden.');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="archive">
+                    <input type="hidden" name="program_id" value="{{ prog.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-2" title="Ins Archiv verschieben"><i class="bi bi-archive"></i></button>
+                </form>
+            </div>
+        </div>
+        <form method="post" class="row g-2 align-items-end">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="update">
+            <input type="hidden" name="program_id" value="{{ prog.id }}">
+            <div class="col-md-4">
+                <label class="form-label small text-muted mb-1">Titel</label>
+                <input type="text" name="title" value="{{ prog.title }}" class="form-control form-control-sm fw-semibold" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">URL</label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text py-0 px-2 small text-muted">/programm/</span>
+                    <input type="text" name="slug" value="{{ prog.slug }}" class="form-control form-control-sm" placeholder="url-slug" title="URL-Slug">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Status</label>
+                <select name="status" class="form-select form-select-sm" title="Veröffentlichungsstatus">
+                    {% for st_k, st_l in program_status_choices %}
+                    <option value="{{ st_k }}" {% if prog.status == st_k %}selected{% endif %}>{{ st_l }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Position</label>
+                <input type="number" name="position" value="{{ prog.position }}" class="form-control form-control-sm" title="Reihenfolge">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted mb-1">Detail-Karten</label>
+                <select name="card_mode" class="form-select form-select-sm" title="Detail-Karten">
+                    {% for cm_k, cm_l in program_card_mode_choices %}
+                    <option value="{{ cm_k }}" {% if prog.card_mode == cm_k %}selected{% endif %}>{{ cm_l }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small text-muted mb-1">Kurzbeschreibung</label>
+                <input type="text" name="description" value="{{ prog.description }}" class="form-control form-control-sm" placeholder="Kurzbeschreibung (optional)">
+            </div>
+            <div class="col-md-2 text-end">
+                <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 w-100"><i class="bi bi-check-lg me-1"></i>Speichern</button>
+            </div>
+            <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 pt-1 small">
+                <div class="d-flex flex-wrap gap-3">
+                    <label class="form-check-label fw-semibold"><input type="checkbox" name="is_featured" class="form-check-input me-1" {% if prog.is_featured %}checked{% endif %}>Oben hervorheben</label>
+                    <label class="form-check-label"><input type="checkbox" name="show_in_nav" class="form-check-input me-1" {% if prog.show_in_nav %}checked{% endif %}>Im Untermenü</label>
+                </div>
+            </div>
+        </form>
+        <div class="text-end mt-1">
+            <form method="post" class="d-inline" onsubmit="return confirm('Programm „{{ prog.title|escapejs }}“ wirklich löschen? Zugeordnete Angebote bleiben im Standard-Programm.');">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="program_id" value="{{ prog.id }}">
+                <button type="submit" class="btn btn-link btn-sm text-danger p-0 text-decoration-none"><i class="bi bi-trash3 me-1"></i>Löschen</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% empty %}
+<div class="text-muted small">Noch keine aktiven Programme angelegt.</div>
+{% endfor %}
+</div>
+
+{% if archived_programs %}
+<details class="mt-4 border rounded-3 p-3 bg-body-tertiary bg-opacity-25">
+    <summary class="fw-semibold small text-muted" style="cursor:pointer;">
+        <i class="bi bi-archive me-1"></i>Archivierte Programme ({{ archived_programs|length }})
+    </summary>
+    <div class="d-flex flex-column gap-2 mt-3">
+        {% for prog in archived_programs %}
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border rounded-2 p-2 bg-body">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="fw-semibold text-muted">{{ prog.title }}</span>
+                <span class="badge text-bg-secondary">Archiviert</span>
+                <span class="badge bg-body-secondary text-body border">{{ prog.offering_count }} Vorlagen</span>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-1">
+                <a href="{% url 'cal_kit:offering_list' %}?program={{ prog.id }}" class="btn btn-sm btn-outline-secondary rounded-pill px-2"><i class="bi bi-collection me-1"></i>Vorlagen</a>
+                <form method="post" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="duplicate">
+                    <input type="hidden" name="program_id" value="{{ prog.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-2" title="Als neuen Entwurf kopieren"><i class="bi bi-copy me-1"></i>Kopieren</button>
+                </form>
+                <form method="post" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="restore">
+                    <input type="hidden" name="program_id" value="{{ prog.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-2"><i class="bi bi-arrow-counterclockwise me-1"></i>Wiederherstellen</button>
+                </form>
+                <form method="post" class="d-inline" onsubmit="return confirm('Archiviertes Programm „{{ prog.title|escapejs }}“ endgültig löschen?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="program_id" value="{{ prog.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2" title="Löschen"><i class="bi bi-trash3"></i></button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</details>
+{% endif %}
+
+</div>
+{% endblock %}

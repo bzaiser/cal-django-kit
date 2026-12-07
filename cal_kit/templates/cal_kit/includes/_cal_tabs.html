@@ -14,10 +14,9 @@
         </a>
     </li>
     {% endif %}
-    {% url 'site_kit:manage' as ds_site_manage_url %}
-    {% if ds_site_manage_url %}
+    {% if can_manage_offerings or request.user.is_staff %}
     <li class="nav-item" role="presentation">
-        <a class="nav-link" href="{{ ds_site_manage_url }}?tab=programs">
+        <a class="nav-link {% if cal_active_tab == 'programs' %}active{% endif %}" href="{% url 'cal_kit:program_list' %}">
             <i class="bi bi-journals me-1"></i>Programme verwalten
         </a>
     </li>

@@ -17,6 +17,7 @@ urlpatterns = [
     path("categories/save/", views.save_category_view, name="save_category"),
     path("categories/<int:pk>/delete/", views.delete_category_view, name="delete_category"),
     path("offerings/", views.offering_list_view, name="offering_list"),
+    path("programs/", views.program_list_view, name="program_list"),
     path("offerings/editor/", views.offering_editor_view, name="offering_editor_new"),
     path("offerings/<int:pk>/editor/", views.offering_editor_view, name="offering_editor_edit"),
     path("offerings/reorder/", views.offering_reorder_view, name="offering_reorder"),
