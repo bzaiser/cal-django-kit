@@ -80,6 +80,15 @@
                 <span class="badge text-bg-success">Freigegeben</span>
                 {% endif %}
                 <span class="badge bg-body-secondary text-body border">{{ prog.offering_count }} Vorlagen</span>
+                {% if prog.offering_count %}
+                    {% if prog.scheduled_count == 0 %}
+                    <span class="badge text-bg-danger">0 mit Terminen</span>
+                    {% elif prog.scheduled_count < prog.offering_count %}
+                    <span class="badge text-bg-warning">{{ prog.scheduled_count }}/{{ prog.offering_count }} mit Terminen</span>
+                    {% else %}
+                    <span class="badge text-bg-success">{{ prog.scheduled_count }} mit Terminen</span>
+                    {% endif %}
+                {% endif %}
             </div>
             <div class="d-flex flex-wrap align-items-center gap-1">
                 <a href="{% url 'cal_kit:offering_list' %}?program={{ prog.id }}" class="btn btn-sm btn-outline-primary rounded-pill px-2" title="Vorlagen dieses Programms bearbeiten">
@@ -117,6 +126,12 @@
                 </form>
             </div>
         </div>
+        {% if prog.status == 'published' and prog.scheduled_count == 0 %}
+        <div class="alert alert-warning py-2 px-3 small d-flex align-items-center gap-2 mb-3">
+            <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
+            <span><strong>Hinweis:</strong> Dieses Programm ist „Freigegeben“, aber {% if prog.offering_count %}keine der {{ prog.offering_count }} Vorlagen hat{% else %}es gibt noch{% endif %} bisher öffentliche Termine — für Besucher ist die Standard-Ansicht daher leer. Tipp: Status auf <strong>Vorschau (öffentlich)</strong> stellen oder zuerst Termine anlegen.</span>
+        </div>
+        {% endif %}
         <form method="post" class="row g-2 align-items-end">
             {% csrf_token %}
             <input type="hidden" name="action" value="update">
@@ -193,6 +208,15 @@
                 <span class="fw-semibold text-muted">{{ prog.title }}</span>
                 <span class="badge text-bg-secondary">Archiviert</span>
                 <span class="badge bg-body-secondary text-body border">{{ prog.offering_count }} Vorlagen</span>
+                {% if prog.offering_count %}
+                    {% if prog.scheduled_count == 0 %}
+                    <span class="badge text-bg-danger">0 mit Terminen</span>
+                    {% elif prog.scheduled_count < prog.offering_count %}
+                    <span class="badge text-bg-warning">{{ prog.scheduled_count }}/{{ prog.offering_count }} mit Terminen</span>
+                    {% else %}
+                    <span class="badge text-bg-success">{{ prog.scheduled_count }} mit Terminen</span>
+                    {% endif %}
+                {% endif %}
             </div>
             <div class="d-flex flex-wrap align-items-center gap-1">
                 <a href="{% url 'cal_kit:offering_list' %}?program={{ prog.id }}" class="btn btn-sm btn-outline-secondary rounded-pill px-2"><i class="bi bi-collection me-1"></i>Vorlagen</a>

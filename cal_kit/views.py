@@ -1575,11 +1575,14 @@ def program_list_view(request):
     archived_programs = []
     for pr in programs:
         if pr.slug == "jahresprogramm":
-            pr.offering_count = OfferingTemplate.objects.filter(
+            pr_qs = OfferingTemplate.objects.filter(
                 Q(program=pr) | Q(program__isnull=True), is_active=True
-            ).count()
+            )
         else:
-            pr.offering_count = OfferingTemplate.objects.filter(program=pr, is_active=True).count()
+            pr_qs = OfferingTemplate.objects.filter(program=pr, is_active=True)
+        pr.offering_count = pr_qs.count()
+        pr.scheduled_count = pr_qs.filter(events__is_public=True).distinct().count()
+        pr.unscheduled_count = max(0, pr.offering_count - pr.scheduled_count)
         if getattr(pr, "status", "published") == "archived":
             archived_programs.append(pr)
         else:
