@@ -13,18 +13,6 @@
         <div class="text-muted small">Vorlagen für das {{ cal_labels.program_title|default:"Programm" }} — Reihenfolge per Ziehen (<i class="bi bi-grip-vertical"></i>) oder Position festlegen</div>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        {% url 'site_kit:manage' as site_manage_url %}
-        {% if site_manage_url %}
-        <a href="{{ site_manage_url }}?tab=programs" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
-            <i class="bi bi-journals me-1"></i>Programme verwalten
-        </a>
-        {% endif %}
-        {% url 'site_kit:program_print_studio' as print_studio_url %}
-        {% if print_studio_url %}
-        <a href="{{ print_studio_url }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
-            <i class="bi bi-printer me-1"></i>Druck-Studio / PDF
-        </a>
-        {% endif %}
         <a href="{% url 'cal_kit:offering_editor_new' %}" class="btn btn-sm btn-primary rounded-pill px-3">
             <i class="bi bi-plus-lg me-1"></i>Neue {{ cal_labels.offering_singular|default:"Vorlage" }}
         </a>

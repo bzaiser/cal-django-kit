@@ -14,15 +14,23 @@
         </a>
     </li>
     {% endif %}
+    {% url 'site_kit:manage' as ds_site_manage_url %}
+    {% if ds_site_manage_url %}
+    <li class="nav-item" role="presentation">
+        <a class="nav-link" href="{{ ds_site_manage_url }}?tab=programs">
+            <i class="bi bi-journals me-1"></i>Programme verwalten
+        </a>
+    </li>
+    {% endif %}
     {% url 'site_kit:program_print_studio' as ds_print_studio_url %}
     {% if ds_print_studio_url %}
     <li class="nav-item" role="presentation">
         <a class="nav-link" href="{{ ds_print_studio_url }}">
-            <i class="bi bi-printer me-1"></i>Programme &amp; Druck-Studio
+            <i class="bi bi-printer me-1"></i>Druck-Studio
         </a>
     </li>
     {% endif %}
-    <li class="nav-item ms-auto" role="presentation">
+    <li class="nav-item" role="presentation">
         <a class="nav-link" href="{% url 'cal_kit:calendar' %}">
             <i class="bi bi-calendar3 me-1"></i>{{ cal_labels.calendar_tab|default:"Zum Kalender" }}
         </a>
