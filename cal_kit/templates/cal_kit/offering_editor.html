@@ -35,12 +35,12 @@
                                         <span class="ds-cte-counter" data-max="90"></span>
                                     </div>
                                     <div class="small text-muted mb-2">
-                                        <span class="{% if not o or not o.instructor_name %}d-none{% endif %}" data-cte-mirror-prefix="instructor_name">mit </span><strong data-cte-mirror="instructor_name" data-cte-placeholder="Dozent / Leitung im Meta-Inspektor wählen">{% if o and o.instructor_name %}{{ o.instructor_name }}{% endif %}</strong>
+                                        <span class="{% if not o or not o.instructor_name %}d-none{% endif %}" data-cte-mirror-prefix="instructor_name">mit </span><strong data-cte-mirror="instructor_name" data-cte-placeholder="Dozent / Leitung rechts unter Details wählen">{% if o and o.instructor_name %}{{ o.instructor_name }}{% endif %}</strong>
                                     </div>
                                     <span class="badge bg-body-secondary text-body border{% if not o or not o.category %} d-none{% endif %}" data-cte-mirror="category" data-cte-hide-empty="1">{% if o and o.category %}{{ o.category.name }}{% endif %}</span>
                                 </div>
                                 <div class="col-12 col-sm-5">
-                                    {% include "design_studio/components/cte_image_slot.html" with slot_id="primary" category="cards" orientation=image_orientation size="m" image_url=image_url image_alt=image_alt target_id="#cteOffAssetId" remove_flag="#cteOffRemoveImg" alt_target="#cteOffAltText" placeholder_label="Angebotsbild wählen" %}
+                                    {% include "design_studio/components/cte_image_slot.html" with slot_id="primary" category="cards" orientation=image_orientation size="m" image_url=image_url image_alt=image_alt target_id="#cteOffAssetId" remove_flag="#cteOffRemoveImg" placeholder_label="Angebotsbild wählen" %}
                                 </div>
                             </div>
 
@@ -75,7 +75,7 @@
                             </div>
 
                             <div class="border-top pt-3 small text-muted d-flex flex-wrap justify-content-between gap-2">
-                                <span><i class="bi bi-geo-alt me-1"></i><span data-cte-mirror="default_location" data-cte-placeholder="Ort im Meta-Inspektor">{% if o %}{{ o.default_location }}{% endif %}</span></span>
+                                <span><i class="bi bi-geo-alt me-1"></i><span data-cte-mirror="default_location" data-cte-placeholder="Ort rechts unter Details">{% if o %}{{ o.default_location }}{% endif %}</span></span>
                                 <span><i class="bi bi-clock me-1"></i><span data-cte-mirror="default_duration_minutes" data-cte-placeholder="120">{{ o.default_duration_minutes|default:120 }}</span> Min.</span>
                             </div>
                         </div>
@@ -91,7 +91,7 @@
                 <div class="ds-cte-inspector-tabs" role="tablist">
                     <button type="button" class="ds-cte-inspector-tab active" data-off-pane="basis" role="tab">Basis</button>
                     <button type="button" class="ds-cte-inspector-tab" data-off-pane="pricing" role="tab">Preise &amp; Kalk. <span id="cteTabCalcDot" class="rounded-circle d-none" style="width:7px;height:7px;"></span></button>
-                    <button type="button" class="ds-cte-inspector-tab" data-off-pane="team" role="tab">Team &amp; SEO</button>
+                    <button type="button" class="ds-cte-inspector-tab" data-off-pane="team" role="tab">Team</button>
                 </div>
             </div>
             <div class="card-body p-3 d-flex flex-column gap-3 small">
@@ -224,7 +224,7 @@
                 </div>
                 {% endlocalize %}
 
-                {# Pane 3: Team & SEO #}
+                {# Pane 3: Team #}
                 <div class="d-none flex-column gap-3" data-off-pane-body="team">
                     <div>
                         <label class="form-label fw-semibold mb-1">{{ cal_labels.instructor_label|default:"Dozent / Leitung" }}</label>
@@ -253,16 +253,6 @@
                             <option value="">— Kein Vertrag —</option>
                             {% for c in contract_options %}<option value="{{ c.ref }}" {% if o and o.contract_ref == c.ref %}selected{% endif %}>{{ c.label }}</option>{% endfor %}
                         </select>
-                    </div>
-                    <div class="border-top pt-2">
-                        <label class="form-label fw-semibold mb-1">Bild-Alt-Text (SEO)</label>
-                        <input type="text"
-                               id="cteOffAltText"
-                               data-cte-asset-alt="1"
-                               data-update-url-tpl="{% url 'design_studio:media_api_update' '00000000-0000-0000-0000-000000000000' %}"
-                               class="form-control form-control-sm"
-                               value="{{ image_alt }}"
-                               placeholder="Bildbeschreibung">
                     </div>
                 </div>
             </div>

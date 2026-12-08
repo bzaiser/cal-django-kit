@@ -25,7 +25,7 @@
                 <div class="ds-cte-card-frame" data-cte-card-frame="1" data-card-size="m">
                     <article class="card shadow-sm rounded-4 overflow-hidden">
                         <div class="p-3 pb-0">
-                            {% include "design_studio/components/cte_image_slot.html" with slot_id="primary" category="cards" orientation=image_orientation size="m" image_url=image_url image_alt=image_alt target_id="#cteEvAssetId" remove_flag="#cteEvRemoveImg" alt_target="#cteEvAltText" placeholder_label="Termin-Bild auswählen / hochladen" %}
+                            {% include "design_studio/components/cte_image_slot.html" with slot_id="primary" category="cards" orientation=image_orientation size="m" image_url=image_url image_alt=image_alt target_id="#cteEvAssetId" remove_flag="#cteEvRemoveImg" placeholder_label="Termin-Bild auswählen / hochladen" %}
                         </div>
 
                         <div class="card-body p-3 d-flex flex-column gap-2">
@@ -100,7 +100,7 @@
         {# Zone 3: Collapsible Meta-Inspector #}
         <aside class="ds-cte-inspector card shadow-sm" data-cte-inspector="1">
             <div class="card-header py-2 px-3 d-flex flex-column gap-2">
-                <span class="small fw-semibold"><i class="bi bi-sliders2 me-1"></i>{% trans "Termin-Meta & Anmeldung" %}</span>
+                <span class="small fw-semibold"><i class="bi bi-sliders2 me-1"></i>{% trans "Termin-Details & Anmeldung" %}</span>
                 <div class="ds-cte-inspector-tabs" role="tablist">
                     <button type="button" class="ds-cte-inspector-tab active" data-ev-pane="basis" role="tab">Basis</button>
                     <button type="button" class="ds-cte-inspector-tab" data-ev-pane="team" role="tab">Anmeldung &amp; Team</button>
@@ -153,17 +153,6 @@
                             <option value="{{ rk }}" {% if ev and ev.recurrence_rule == rk %}selected{% endif %}>{{ rl }}</option>
                             {% endfor %}
                         </select>
-                    </div>
-
-                    <div class="border-top pt-2">
-                        <label class="form-label fw-semibold mb-1">Bild-Alt-Text (SEO)</label>
-                        <input type="text"
-                               id="cteEvAltText"
-                               data-cte-asset-alt="1"
-                               data-update-url-tpl="{% url 'design_studio:media_api_update' '00000000-0000-0000-0000-000000000000' %}"
-                               class="form-control form-control-sm"
-                               value="{{ image_alt }}"
-                               placeholder="Bildbeschreibung">
                     </div>
                 </div>
 
