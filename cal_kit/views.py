@@ -429,6 +429,8 @@ def _event_registration_count(event_id: int) -> int:
             )
             .exclude(status__iexact="Abgelehnt")
             .exclude(status__iexact="Abgesagt")
+            .exclude(status__iexact="Warteliste")
+            .exclude(status__iexact="Waitlist")
             .count()
         )
     except Exception:

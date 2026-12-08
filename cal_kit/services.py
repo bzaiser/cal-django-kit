@@ -176,6 +176,14 @@ def get_event_billing_summary(event) -> dict:
             entries = []
 
     booked = [e for e in entries if (e.status or "").strip().lower() not in ("abgesagt", "abgelehnt", "cancelled", "warteliste", "waitlist")]
+    waitlisted = [e for e in entries if (e.status or "").strip().lower() in ("warteliste", "waitlist")]
+    for idx, wl_e in enumerate(waitlisted, start=1):
+        wl_d = wl_e.custom_data_json or {}
+        wl_e.waitlist_position = idx
+        wl_e.waitlist_name = (wl_d.get("absender_name") or wl_d.get("name") or wl_e.title or "").strip()
+        wl_e.waitlist_email = (wl_d.get("absender_email") or wl_d.get("email") or "").strip()
+    free_slots = max(0, event.max_participants - len(booked)) if event.max_participants else None
+    next_waitlisted = waitlisted[0] if (waitlisted and (free_slots is None or free_slots > 0)) else None
     paid = [e for e in booked if bool((e.custom_data_json or {}).get("is_paid"))]
     unpaid = [e for e in booked if not bool((e.custom_data_json or {}).get("is_paid"))]
     attended = [e for e in booked if (e.status or "").strip().lower() in ("teilgenommen", "attended")]
@@ -342,6 +350,10 @@ def get_event_billing_summary(event) -> dict:
         "unpaid_count": len(unpaid),
         "attended_count": len(attended),
         "cancelled_count": len(cancelled),
+        "waitlisted": waitlisted,
+        "waitlist_count": len(waitlisted),
+        "free_slots": free_slots,
+        "next_waitlisted": next_waitlisted,
         "min_participants": min_participants,
         "fee_per_person": fee,
         "fee_non_member": fee_non_member,

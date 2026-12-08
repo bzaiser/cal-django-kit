@@ -264,7 +264,31 @@
 </div>
 
 <div class="card shadow-sm" id="event-billing-participants">
-    <div class="card-header fw-bold">Anmeldungen &amp; Zahlungsstatus</div>
+    <div class="card-header fw-bold d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>Anmeldungen &amp; Zahlungsstatus</span>
+        {% if summary.waitlist_count %}
+        <span class="badge text-bg-warning text-dark"><i class="bi bi-clock-history me-1"></i>{{ summary.waitlist_count }} auf der Warteliste</span>
+        {% endif %}
+    </div>
+    {% if summary.next_waitlisted %}
+    {% with nw=summary.next_waitlisted %}
+    <div class="alert alert-warning rounded-0 border-0 border-bottom mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3">
+        <div class="small">
+            <i class="bi bi-bell-fill me-1"></i><strong>Nachrückhinweis:</strong>
+            {% if summary.free_slots %}{{ summary.free_slots }} freier Platz{% else %}Platz verfügbar{% endif %} · {{ summary.waitlist_count }} Person(en) auf der Warteliste.
+            Nächster Nachrücker (#1): <strong>{{ nw.waitlist_name }}</strong>{% if nw.waitlist_email %} ({{ nw.waitlist_email }}){% endif %}
+        </div>
+        <form method="post" action="{% url 'list_kit:entry_confirm' nw.collection_id nw.id %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="decision" value="promote_waitlist">
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="btn btn-sm btn-warning text-dark fw-semibold rounded-pill px-3">
+                <i class="bi bi-envelope-check me-1"></i>Nachrücker #1 jetzt benachrichtigen &amp; bestätigen
+            </button>
+        </form>
+    </div>
+    {% endwith %}
+    {% endif %}
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
@@ -280,13 +304,39 @@
                 {% for e in summary.entries %}
                 <tr>
                     <td class="fw-semibold">{{ e.custom_data_json.absender_name|default:e.title }}</td>
-                    <td class="small">{{ e.custom_data_json.absender_email|default:e.custom_data_json.email|default:"—" }}</td>
-                    <td><span class="badge {% if e.status == 'Bestätigt' %}text-bg-primary{% elif e.status == 'Teilgenommen' %}text-bg-success{% elif e.status == 'Abgesagt' or e.status == 'Abgelehnt' %}text-bg-danger{% else %}text-bg-warning{% endif %}">{{ e.status }}</span></td>
+                    <td class="small">{% if e.custom_data_json.absender_email %}{{ e.custom_data_json.absender_email }}{% else %}{{ e.custom_data_json.email|default:"—" }}{% endif %}</td>
                     <td>
-                        {% if e.custom_data_json.is_paid %}<span class="badge text-bg-success">Bezahlt ✓{% if e.custom_data_json.paid_amount %} ({{ e.custom_data_json.paid_amount }} €){% endif %}</span>{% else %}<span class="badge bg-body-secondary text-body border">Offen</span>{% endif %}
+                        {% if e.status == 'Warteliste' %}
+                        <span class="badge text-bg-warning text-dark"><i class="bi bi-clock-history me-1"></i>Warteliste{% if e.waitlist_position %} #{{ e.waitlist_position }}{% endif %}</span>
+                        {% else %}
+                        <span class="badge {% if e.status == 'Bestätigt' %}text-bg-primary{% elif e.status == 'Teilgenommen' %}text-bg-success{% elif e.status == 'Abgesagt' or e.status == 'Abgelehnt' %}text-bg-danger{% else %}bg-body-secondary text-body border{% endif %}">{{ e.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if e.status == 'Warteliste' %}
+                        <span class="small text-muted">— wartet —</span>
+                        {% elif e.custom_data_json.is_paid %}
+                        <span class="badge text-bg-success">Bezahlt ✓{% if e.custom_data_json.paid_amount %} ({{ e.custom_data_json.paid_amount }} €){% endif %}</span>
+                        {% else %}
+                        <span class="badge bg-body-secondary text-body border">Offen</span>
+                        {% endif %}
                         {% if e.custom_data_json.cancellation_fee %}<span class="badge text-bg-warning">Storno: {{ e.custom_data_json.cancellation_fee }} €</span>{% endif %}
                     </td>
-                    <td class="text-end">
+                    <td class="text-end text-nowrap">
+                        {% if e.status == 'Warteliste' %}
+                        <form method="post" action="{% url 'list_kit:entry_confirm' e.collection_id e.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="decision" value="promote_waitlist">
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" class="btn btn-sm btn-warning text-dark fw-semibold py-0 px-2" title="Von Warteliste nachrücken &amp; per E-Mail benachrichtigen"><i class="bi bi-envelope-check me-1"></i>Nachrücken &amp; benachrichtigen</button>
+                        </form>
+                        <form method="post" action="{% url 'list_kit:entry_confirm' e.collection_id e.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="decision" value="reject">
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2">Absagen</button>
+                        </form>
+                        {% else %}
                         <form method="post" action="{% url 'list_kit:entry_confirm' e.collection_id e.id %}" class="d-inline-flex align-items-center gap-1 me-1">
                             {% csrf_token %}
                             <input type="hidden" name="decision" value="payment_update">
@@ -313,6 +363,7 @@
                             <input type="hidden" name="next" value="{{ request.get_full_path }}">
                             <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2">Absagen</button>
                         </form>
+                        {% endif %}
                     </td>
                 </tr>
                 {% empty %}
