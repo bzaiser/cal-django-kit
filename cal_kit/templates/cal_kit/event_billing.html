@@ -18,13 +18,20 @@
         <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#notifyParticipantsModal">
             <i class="bi bi-envelope me-1"></i>Teilnehmer benachrichtigen ({{ recipient_count }})
         </button>
+        {% if unpaid_recipient_count > 0 %}
+        <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#notifyUnpaidModal">
+            <i class="bi bi-cash-coin me-1"></i>Offene Zahlungen erinnern ({{ unpaid_recipient_count }})
+        </button>
+        {% endif %}
         <a href="{% url 'cal_kit:event_billing_csv' event.id %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3"><i class="bi bi-filetype-csv me-1"></i>CSV-Export</a>
         <a href="{% url 'cal_kit:event_credit_note_pdf' event.id %}" target="_blank" class="btn btn-sm btn-outline-success rounded-pill px-3"><i class="bi bi-file-earmark-pdf me-1"></i>Honorargutschrift (PDF)</a>
         {% if has_finance_kit %}
         <form method="post" action="{% url 'cal_kit:event_billing_to_finance' event.id %}" class="d-inline-flex align-items-center gap-2">
             {% csrf_token %}
             <label class="form-check-label small mb-0"><input type="checkbox" name="use_3_26" value="on" class="form-check-input me-1" checked>§ 3 Nr. 26</label>
-            <button type="submit" class="btn btn-sm btn-success rounded-pill px-3"><i class="bi bi-journal-arrow-up me-1"></i>Ins Finanzjournal</button>
+            <button type="submit" class="btn btn-sm btn-success rounded-pill px-3" title="Bereits gebucht: Einnahmen {{ summary.booked_income_total|floatformat:2 }} € · Honorar {{ summary.booked_honorarium_total|floatformat:2 }} €">
+                <i class="bi bi-journal-arrow-up me-1"></i>Ins Finanzjournal{% if summary.pending_income_to_book > 0 or summary.pending_honorarium_to_book > 0 %} (neu){% endif %}
+            </button>
         </form>
         {% endif %}
         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="window.print()"><i class="bi bi-printer me-1"></i>Drucken</button>
@@ -36,8 +43,158 @@
     {% include "design_studio/components/kpi_card.html" with kpi_id="cal.event_billing.expected" title="Soll-Einnahmen" value=summary.expected_revenue|floatformat:2 unit="€" icon="bi-cash" size="sm" state=2 target_tab="#event-billing-participants" %}
     {% include "design_studio/components/kpi_card.html" with kpi_id="cal.event_billing.paid" title="Bezahlt (Ist)" value=summary.paid_revenue|floatformat:2 unit="€" icon="bi-check2-circle" size="sm" state=3 target_tab="#event-billing-participants" %}
     {% include "design_studio/components/kpi_card.html" with kpi_id="cal.event_billing.open" title="Offen" value=summary.open_revenue|floatformat:2 unit="€" icon="bi-hourglass-split" size="sm" state=4 target_tab="#event-billing-participants" %}
-    {% include "design_studio/components/kpi_card.html" with kpi_id="cal.event_billing.honorarium" title="Honorar" value=summary.honorarium|floatformat:2 unit="€" icon="bi-file-earmark-text" size="sm" state=5 target_tab="#event-billing-sessions" %}
-    {% include "design_studio/components/kpi_card.html" with kpi_id="cal.event_billing.net" title="Netto-Ergebnis" value=summary.net_result|floatformat:2 unit="€" icon="bi-graph-up" size="sm" state=6 target_tab="#event-billing-sessions" %}
+    {% include "design_studio/components/kpi_card.html" with kpi_id="cal.event_billing.honorarium" title="Gesamtkosten" value=summary.total_costs|floatformat:2 unit="€" icon="bi-file-earmark-text" size="sm" state=5 target_tab="#event-billing-costs" %}
+    {% include "design_studio/components/kpi_card.html" with kpi_id="cal.event_billing.net" title="Netto-Ergebnis (Ist)" value=summary.net_result|floatformat:2 unit="€" icon="bi-graph-up" size="sm" state=6 target_tab="#event-billing-costs" %}
+</div>
+
+{% if summary.allowance_info and summary.allowance_info.status != 'ok' %}
+<div class="alert {% if summary.allowance_info.status == 'danger' %}alert-danger{% else %}alert-warning{% endif %} py-2 px-3 small d-flex align-items-center gap-2 mb-3">
+    <i class="bi bi-shield-exclamation flex-shrink-0"></i>
+    <span><strong>Hinweis {{ summary.allowance_info.paragraph }}:</strong> {{ summary.allowance_info.person_name }} steht im laufenden Jahr bereits bei <strong>{{ summary.allowance_info.total|floatformat:2 }} € / {{ summary.allowance_info.limit|floatformat:0 }} €</strong> ({{ summary.allowance_info.pct }} % · Rest: {{ summary.allowance_info.remaining|floatformat:2 }} €).</span>
+</div>
+{% endif %}
+
+<div class="card shadow-sm mb-4" id="event-billing-costs">
+    <div class="card-header fw-bold d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><i class="bi bi-calculator me-1 text-primary"></i>Wirtschaftlichkeit, Break-Even &amp; Zusatzkosten</span>
+        <div class="d-flex flex-wrap align-items-center gap-2 small">
+            {% if summary.remaining_to_break_even <= 0 %}
+            <span class="badge text-bg-success">Kostendeckend ✓ (Soll: +{{ summary.planned_net_result|floatformat:2 }} €)</span>
+            {% else %}
+            <span class="badge text-bg-danger">Unterdeckung / Zuschuss: −{{ summary.remaining_to_break_even|floatformat:2 }} € (Soll)</span>
+            {% endif %}
+        </div>
+    </div>
+    <div class="card-body d-flex flex-column gap-3 small">
+        <div class="row g-3 align-items-center">
+            <div class="col-12 col-lg-7 d-flex flex-column gap-1">
+                <div>
+                    <strong>Vergütung:</strong> {{ summary.honorarium_formula }}
+                    {% if summary.extra_expenses > 0 %} · <strong>Nebenkosten (Journal):</strong> {{ summary.extra_expenses|floatformat:2 }} €
+                    {% elif summary.estimated_extra_costs > 0 %} · <strong>Gepl. Nebenkosten:</strong> {{ summary.estimated_extra_costs|floatformat:2 }} €{% endif %}
+                    {% if summary.extra_income > 0 %} · <strong class="text-success">Zuschüsse/Förderung:</strong> +{{ summary.extra_income|floatformat:2 }} €{% endif %}
+                </div>
+                <div>
+                    {% if summary.break_even_min is not None %}
+                        <strong>Kostendeckend ab:</strong>
+                        {% if summary.break_even_min != summary.break_even_max %}
+                            {{ summary.break_even_min }}–{{ summary.break_even_max }} TN (Standard: {{ summary.break_even_standard }} TN)
+                        {% else %}
+                            {{ summary.break_even_standard }} TN
+                        {% endif %}
+                    {% endif %}
+                    {% if summary.min_participants %}
+                        · <strong>Min. TN:</strong> {{ summary.min_participants }}
+                        {% if summary.min_tn_result is not None %}
+                            ({% if summary.min_tn_result >= 0 %}<span class="text-success">+{{ summary.min_tn_result|floatformat:2 }} €</span>{% else %}<span class="text-danger">Zuschuss {{ summary.min_tn_result|floatformat:2 }} €</span>{% endif %})
+                        {% endif %}
+                    {% endif %}
+                </div>
+                {% if summary.remaining_to_break_even > 0 %}
+                <div class="text-danger">
+                    <i class="bi bi-info-circle me-1"></i>Noch <strong>{{ summary.remaining_to_break_even|floatformat:2 }} €</strong> bis zur Kostendeckung
+                    {% if summary.needed_standard or summary.needed_non_member %}
+                    (≙ {% if summary.needed_non_member %}{{ summary.needed_non_member }} Vollzahler{% if summary.needed_standard %} oder {% endif %}{% endif %}{% if summary.needed_standard %}{{ summary.needed_standard }} Standard-TN{% endif %})
+                    {% endif %}
+                </div>
+                {% endif %}
+                {% if summary.suggested_fee_breakeven %}
+                <div class="text-muted">
+                    Preis-Orientierung (bei {{ summary.min_participants }} Min. TN, auf 5 € gerundet): <strong>{{ summary.suggested_fee_breakeven|floatformat:0 }} €</strong> kostendeckend · <strong>{{ summary.suggested_fee_buffer|floatformat:0 }} €</strong> (+15 % Puffer)
+                </div>
+                {% endif %}
+            </div>
+            {% if can_manage_billing %}
+            <div class="col-12 col-lg-5">
+                <form method="post" action="{% url 'cal_kit:event_billing_override' event.id %}" class="row g-1 align-items-end border rounded-3 p-2 bg-body-tertiary">
+                    {% csrf_token %}
+                    <div class="col-5">
+                        <label class="form-label mb-0 text-muted" style="font-size:0.72rem;">Vergütungsart (Termin)</label>
+                        <select name="honorarium_mode" class="form-select form-select-sm py-0">
+                            <option value="">Wie Vorlage</option>
+                            {% for hk, hl in honorarium_mode_choices %}
+                            <option value="{{ hk }}" {% if event.honorarium_mode == hk %}selected{% endif %}>{{ hl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-3">
+                        <label class="form-label mb-0 text-muted" style="font-size:0.72rem;">Honorar €</label>
+                        <input type="text" name="honorarium_amount" class="form-control form-control-sm py-0" placeholder="{{ summary.honorarium_rate|floatformat:2 }}" value="{% if event.honorarium_amount is not None %}{{ event.honorarium_amount }}{% endif %}">
+                    </div>
+                    <div class="col-2">
+                        <label class="form-label mb-0 text-muted" style="font-size:0.72rem;">Min TN</label>
+                        <input type="number" min="1" name="min_participants" class="form-control form-control-sm py-0" placeholder="{{ summary.min_participants|default:'' }}" value="{% if event.min_participants %}{{ event.min_participants }}{% endif %}">
+                    </div>
+                    <div class="col-2">
+                        <button type="submit" class="btn btn-sm btn-outline-primary py-0 w-100" title="Termin-Kalkulation speichern"><i class="bi bi-check-lg"></i></button>
+                    </div>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if has_finance_kit %}
+        <div class="border-top pt-2">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <span class="fw-semibold"><i class="bi bi-journal-text me-1 text-primary"></i>Weitere Einnahmen &amp; Ausgaben (Buchungsjournal)</span>
+                <a href="{% url 'finance_kit:ledger' %}?project=cal_event:{{ event.id }}" class="small text-decoration-none">Im Finanzjournal öffnen →</a>
+            </div>
+            {% if summary.linked_entries %}
+            <div class="table-responsive mb-2">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Datum</th><th>Kategorie</th><th>Beschreibung</th><th class="text-end">Betrag</th></tr></thead>
+                    <tbody>
+                        {% for le in summary.linked_entries %}
+                        <tr>
+                            <td class="text-muted">{{ le.date|date:"d.m.Y" }}</td>
+                            <td>{{ le.category_name|default:"—" }}</td>
+                            <td>
+                                {{ le.description }}
+                                {% if le.receipt_file %}<a href="{{ le.receipt_file.url }}" target="_blank" class="badge text-bg-secondary text-decoration-none ms-1"><i class="bi bi-paperclip"></i> Beleg</a>{% endif %}
+                            </td>
+                            <td class="text-end fw-semibold {% if le.entry_type == 'income' %}text-success{% else %}text-danger{% endif %}">{% if le.entry_type == 'expense' %}-{% else %}+{% endif %}{{ le.amount|floatformat:2 }} €</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-muted mb-2">Noch keine weiteren Kosten (Material, Raum, Werbung) oder Zuschüsse/Förderungen zu diesem Termin verbucht.</div>
+            {% endif %}
+            {% if can_write_finance %}
+            <form method="post" action="{% url 'cal_kit:event_billing_add_cost' event.id %}" enctype="multipart/form-data" class="row g-2 align-items-end border rounded-3 p-2 bg-body-tertiary">
+                {% csrf_token %}
+                <div class="col-6 col-md-2">
+                    <label class="form-label mb-0 text-muted" style="font-size:0.72rem;">Typ</label>
+                    <select name="entry_type" class="form-select form-select-sm">
+                        <option value="expense">Ausgabe (Kosten)</option>
+                        <option value="income">Einnahme / Zuschuss</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label mb-0 text-muted" style="font-size:0.72rem;">Betrag (€)</label>
+                    <input type="text" name="amount" class="form-control form-control-sm" placeholder="0,00" required>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label mb-0 text-muted" style="font-size:0.72rem;">Kategorie</label>
+                    <input type="text" name="category_name" class="form-control form-control-sm" placeholder="Material / Raum / Förderung">
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label mb-0 text-muted" style="font-size:0.72rem;">Beschreibung</label>
+                    <input type="text" name="description" class="form-control form-control-sm" placeholder="z. B. Farben &amp; Papier" required>
+                </div>
+                <div class="col-8 col-md-2">
+                    <label class="form-label mb-0 text-muted" style="font-size:0.72rem;">Beleg (optional)</label>
+                    <input type="file" name="receipt_file" class="form-control form-control-sm">
+                </div>
+                <div class="col-4 col-md-1">
+                    <button type="submit" class="btn btn-sm btn-primary w-100 rounded-pill" title="Im Buchungsjournal erfassen">+</button>
+                </div>
+            </form>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
 </div>
 
 <div class="card shadow-sm mb-4" id="event-billing-sessions">
@@ -163,6 +320,33 @@
                 {% endfor %}
             </tbody>
         </table>
+    </div>
+</div>
+
+<div class="modal fade" id="notifyUnpaidModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" action="{% url 'cal_kit:event_notify_participants' event.id %}" class="modal-content">
+            {% csrf_token %}
+            <input type="hidden" name="target" value="unpaid">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="bi bi-cash-coin me-2 text-warning"></i>Zahlungserinnerung ({{ unpaid_recipient_count }} offen)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body d-flex flex-column gap-2">
+                <div>
+                    <label class="form-label small fw-semibold mb-1">Betreff</label>
+                    <input type="text" name="subject" class="form-control form-control-sm" value="{{ unpaid_default_subject }}" required>
+                </div>
+                <div>
+                    <label class="form-label small fw-semibold mb-1">Nachricht (per BCC nur an offene Teilnehmer)</label>
+                    <textarea name="body" rows="6" class="form-control form-control-sm" required>{{ unpaid_default_body }}</textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Abbrechen</button>
+                <button type="submit" class="btn btn-sm btn-warning rounded-pill px-3"><i class="bi bi-send me-1"></i>Erinnerung senden</button>
+            </div>
+        </form>
     </div>
 </div>
 

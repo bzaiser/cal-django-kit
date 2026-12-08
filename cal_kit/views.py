@@ -19,11 +19,12 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from .ical import events_to_ics
-from .models import RECURRENCE_CHOICES, CalendarCategory, CalendarEvent, CalendarEventException, OfferingTemplate, Program
+from .models import HONORARIUM_MODE_CHOICES, RECURRENCE_CHOICES, CalendarCategory, CalendarEvent, CalendarEventException, OfferingTemplate, Program
 from .services import (
     get_cal_profile_labels,
     get_contract_options,
     get_event_billing_summary,
+    get_program_billing_summary,
     parse_decimal_or_none,
     resolve_person_name,
 )
@@ -880,7 +881,12 @@ def offering_list_view(request):
         tpl.fee_amount = parse_decimal_or_none(request.POST.get("fee_amount"))
         tpl.fee_non_member = parse_decimal_or_none(request.POST.get("fee_non_member"))
         tpl.fee_reduced = parse_decimal_or_none(request.POST.get("fee_reduced"))
+        hmode = (request.POST.get("honorarium_mode") or "flat").strip()
+        if hmode in dict(HONORARIUM_MODE_CHOICES):
+            tpl.honorarium_mode = hmode
         tpl.honorarium_amount = parse_decimal_or_none(request.POST.get("honorarium_amount"))
+        if "estimated_extra_costs" in request.POST:
+            tpl.estimated_extra_costs = parse_decimal_or_none(request.POST.get("estimated_extra_costs"))
         if tpl.honorarium_amount is None and tpl.contract_ref.startswith("contract:") and apps.is_installed("domain_kit"):
             try:
                 from domain_kit.models import AssetItem
@@ -1028,6 +1034,7 @@ def offering_list_view(request):
         "instructors": _get_domain_instructors(),
         "location_options": _get_domain_location_options(),
         "contract_options": get_contract_options(),
+        "honorarium_mode_choices": HONORARIUM_MODE_CHOICES,
         "cal_labels": cal_labels,
         "cal_active_tab": "offerings",
         "can_access_offerings": True,
@@ -1150,6 +1157,7 @@ def offering_editor_view(request, pk=None):
         "instructors": _get_domain_instructors(),
         "location_options": _get_domain_location_options(),
         "contract_options": get_contract_options(),
+        "honorarium_mode_choices": HONORARIUM_MODE_CHOICES,
         "cal_labels": cal_labels,
         "can_manage_offerings": can_manage,
         "can_approve_program": can_approve,
@@ -1471,6 +1479,8 @@ def program_list_view(request):
                 if raw_st == "archived":
                     prog.show_in_nav = False
             prog.is_featured = request.POST.get("is_featured") == "on"
+            if "budget_amount" in request.POST:
+                prog.budget_amount = parse_decimal_or_none(request.POST.get("budget_amount"))
             prog.save()
             if apps.is_installed("site_kit"):
                 try:
@@ -1654,8 +1664,16 @@ def billing_overview_view(request):
         total_paid += summary["paid_revenue"]
         total_net += summary["net_result"]
 
+    program_rows = []
+    if can_manage:
+        for pr in Program.objects.exclude(status="archived").order_by("position", "title"):
+            ps = get_program_billing_summary(pr)
+            if ps["event_count"] > 0 or ps["budget"] > 0 or ps["extra_expenses"] > 0 or ps["extra_income"] > 0:
+                program_rows.append(ps)
+
     return render(request, "cal_kit/billing_overview.html", {
         "rows": rows,
+        "program_rows": program_rows,
         "total_expected": total_expected,
         "total_paid": total_paid,
         "total_net": total_net,
@@ -1787,12 +1805,16 @@ def event_billing_view(request, pk):
         else summary["fee_per_person"]
     )
     recipient_emails = []
+    unpaid_emails = []
     for e in summary["entries"]:
         if (e.status or "").lower() in ("abgesagt", "abgelehnt"):
             continue
         em = ((e.custom_data_json or {}).get("absender_email") or (e.custom_data_json or {}).get("email") or "").strip()
-        if em and "@" in em and em not in recipient_emails:
-            recipient_emails.append(em)
+        if em and "@" in em:
+            if em not in recipient_emails:
+                recipient_emails.append(em)
+            if not bool((e.custom_data_json or {}).get("is_paid")) and em not in unpaid_emails:
+                unpaid_emails.append(em)
 
     c_date = (request.GET.get("cancelled_date") or "").strip()
     r_date = (request.GET.get("replacement_date") or "").strip()
@@ -1818,6 +1840,24 @@ def event_billing_view(request, pk):
         default_subject = f"Information zum Kurs: {ev.title}"
         default_body = f"Guten Tag,\n\nhiermit informieren wir Sie über den Kurs „{ev.title}“:\n\n"
 
+    unpaid_default_subject = f"Zahlungserinnerung: {ev.title}"
+    unpaid_default_body = (
+        f"Guten Tag,\n\n"
+        f"für Ihre Anmeldung zu „{ev.title}“ ({timezone.localtime(ev.start_at).strftime('%d.%m.%Y')}) "
+        f"ist nach aktuellem Stand noch die Teilnahmegebühr offen.\n"
+        f"Falls Sie bereits überwiesen haben, betrachten Sie diese Nachricht bitte als gegenstandslos.\n\n"
+        f"Vielen Dank!\n"
+        f"{ev.responsible_name or ev.instructor_name or ''}"
+    ).strip()
+
+    can_write_finance = False
+    if apps.is_installed("finance_kit"):
+        try:
+            from finance_kit.views import _has_finance_access
+            can_write_finance = _has_finance_access(request.user, write=True)
+        except Exception:
+            pass
+
     return render(request, "cal_kit/event_billing.html", {
         "event": ev,
         "summary": summary,
@@ -1827,10 +1867,16 @@ def event_billing_view(request, pk):
         "prorated_honorarium": prorated_honorarium,
         "prorated_fee": prorated_fee,
         "recipient_count": len(recipient_emails),
+        "unpaid_recipient_count": len(unpaid_emails),
         "default_notify_subject": default_subject,
         "default_notify_body": default_body,
+        "unpaid_default_subject": unpaid_default_subject,
+        "unpaid_default_body": unpaid_default_body,
         "open_notify": request.GET.get("open_notify") == "1",
         "has_finance_kit": apps.is_installed("finance_kit"),
+        "can_write_finance": can_write_finance,
+        "can_manage_billing": can_manage,
+        "honorarium_mode_choices": HONORARIUM_MODE_CHOICES,
         "cal_labels": get_cal_profile_labels(),
         "cal_active_tab": "billing",
     })
@@ -1924,10 +1970,13 @@ def event_notify_participants_view(request, pk):
         messages.error(request, "Bitte einen Nachrichtentext eingeben.")
         return redirect("cal_kit:event_billing", pk=ev.id)
 
+    target = (request.POST.get("target") or "all").strip().lower()
     summary = get_event_billing_summary(ev)
     emails = []
     for e in summary["entries"]:
         if (e.status or "").lower() in ("abgesagt", "abgelehnt"):
+            continue
+        if target == "unpaid" and bool((e.custom_data_json or {}).get("is_paid")):
             continue
         em = ((e.custom_data_json or {}).get("absender_email") or (e.custom_data_json or {}).get("email") or "").strip()
         if em and "@" in em and em not in emails:
@@ -2054,40 +2103,114 @@ def event_billing_to_finance_view(request, pk):
 
     summary = get_event_billing_summary(ev)
     created = 0
-    if summary["paid_revenue"] > 0:
-        _, was_created = LedgerEntry.objects.get_or_create(
-            source_ref=f"cal_event:{ev.id}:income",
-            defaults={
-                "date": timezone.localdate(),
-                "entry_type": "income",
-                "sphere": "zweckbetrieb",
-                "amount": summary["paid_revenue"],
-                "description": f"Kurs-Einnahmen: {ev.title}"[:220],
-                "category_name": "Kurs- & Teilnahmegebühren",
-                "receipt_number": next_doc_number("BEL", LedgerEntry, "receipt_number"),
-                "created_by": request.user,
-            },
+    d_str = timezone.localtime(ev.start_at).strftime("%d.%m.%Y") if ev.start_at else ""
+    proj_ref = f"cal_event:{ev.id}"
+    proj_lbl = f"{ev.title} ({d_str})"[:140] if d_str else ev.title[:140]
+
+    pending_inc = summary["pending_income_to_book"]
+    if pending_inc > 0:
+        existing_inc_cnt = LedgerEntry.objects.filter(source_ref__startswith=f"cal_event:{ev.id}:income", is_cancelled=False).count()
+        sref = f"cal_event:{ev.id}:income" if existing_inc_cnt == 0 else f"cal_event:{ev.id}:income:{existing_inc_cnt + 1}"
+        desc_prefix = "Einnahmen" if existing_inc_cnt == 0 else "Nachzahlung Einnahmen"
+        LedgerEntry.objects.create(
+            source_ref=sref,
+            project_ref=proj_ref,
+            project_label=proj_lbl,
+            date=timezone.localdate(),
+            entry_type="income",
+            sphere="zweckbetrieb",
+            amount=pending_inc,
+            description=f"{desc_prefix}: {ev.title}"[:220],
+            category_name="Kurs- & Teilnahmegebühren",
+            receipt_number=next_doc_number("BEL", LedgerEntry, "receipt_number"),
+            created_by=request.user,
         )
-        if was_created:
-            created += 1
-    if summary["honorarium"] > 0:
-        _, was_created = LedgerEntry.objects.get_or_create(
-            source_ref=f"cal_event:{ev.id}:honorarium",
-            defaults={
-                "date": timezone.localdate(),
-                "entry_type": "expense",
-                "sphere": "zweckbetrieb",
-                "amount": summary["honorarium"],
-                "description": f"Dozenten-Honorar: {ev.title}"[:220],
-                "category_name": "Dozenten-Honorar",
-                "receipt_number": next_doc_number("BEL", LedgerEntry, "receipt_number"),
-                "person_ref": ev.instructor_ref[:64],
-                "person_name": ev.instructor_name[:140],
-                "tax_exempt_paragraph": "3_26" if request.POST.get("use_3_26") == "on" else "",
-                "created_by": request.user,
-            },
+        created += 1
+
+    pending_hon = summary["pending_honorarium_to_book"]
+    if pending_hon > 0:
+        existing_hon_cnt = LedgerEntry.objects.filter(source_ref__startswith=f"cal_event:{ev.id}:honorarium", is_cancelled=False).count()
+        sref = f"cal_event:{ev.id}:honorarium" if existing_hon_cnt == 0 else f"cal_event:{ev.id}:honorarium:{existing_hon_cnt + 1}"
+        desc_prefix = "Honorar" if existing_hon_cnt == 0 else "Nachtrag Honorar"
+        LedgerEntry.objects.create(
+            source_ref=sref,
+            project_ref=proj_ref,
+            project_label=proj_lbl,
+            date=timezone.localdate(),
+            entry_type="expense",
+            sphere="zweckbetrieb",
+            amount=pending_hon,
+            description=f"{desc_prefix}: {ev.title}"[:220],
+            category_name="Dozenten-Honorar",
+            receipt_number=next_doc_number("BEL", LedgerEntry, "receipt_number"),
+            person_ref=ev.instructor_ref[:64],
+            person_name=ev.instructor_name[:140],
+            tax_exempt_paragraph="3_26" if request.POST.get("use_3_26") == "on" else "",
+            created_by=request.user,
         )
-        if was_created:
-            created += 1
-    messages.success(request, f"{created} Buchung(en) ins Finanzjournal übernommen.")
+        created += 1
+
+    if created:
+        messages.success(request, f"{created} Buchung(en) ins Finanzjournal übernommen.")
+    else:
+        messages.info(request, "Alle aktuellen Einnahmen & Honorare sind bereits im Finanzjournal verbucht.")
+    return redirect("cal_kit:event_billing", pk=ev.id)
+
+
+@login_required
+@require_POST
+def event_billing_add_cost_view(request, pk):
+    """Create a GoBD-compliant LedgerEntry linked to this CalendarEvent directly from event_billing."""
+    ev = get_object_or_404(CalendarEvent, pk=pk)
+    if not apps.is_installed("finance_kit"):
+        messages.warning(request, "finance_kit ist nicht installiert.")
+        return redirect("cal_kit:event_billing", pk=ev.id)
+    from finance_kit.models import LedgerEntry
+    from finance_kit.services import next_doc_number
+    from finance_kit.views import _has_finance_access
+
+    if not _has_finance_access(request.user, write=True):
+        return HttpResponse("Kein Zugriff auf Finanzen.", status=403)
+
+    amt = parse_decimal_or_none(request.POST.get("amount"))
+    if not amt or amt <= 0:
+        messages.error(request, "Betrag muss größer als 0,00 € sein.")
+        return redirect("cal_kit:event_billing", pk=ev.id)
+    etype = request.POST.get("entry_type") if request.POST.get("entry_type") in ("income", "expense") else "expense"
+    cat_name = (request.POST.get("category_name") or ("Zuschüsse & Fördermittel" if etype == "income" else "Material, Büro & Porto")).strip()[:80]
+    desc = (request.POST.get("description") or f"{cat_name}: {ev.title}").strip()[:220]
+    d_str = timezone.localtime(ev.start_at).strftime("%d.%m.%Y") if ev.start_at else ""
+    LedgerEntry.objects.create(
+        date=request.POST.get("date") or timezone.localdate(),
+        entry_type=etype,
+        sphere="zweckbetrieb",
+        amount=amt,
+        description=desc,
+        category_name=cat_name,
+        receipt_number=next_doc_number("BEL", LedgerEntry, "receipt_number"),
+        receipt_file=request.FILES.get("receipt_file"),
+        project_ref=f"cal_event:{ev.id}",
+        project_label=(f"{ev.title} ({d_str})" if d_str else ev.title)[:140],
+        created_by=request.user,
+    )
+    messages.success(request, "Buchung im Finanzjournal erfasst und dem Termin zugeordnet.")
+    return redirect("cal_kit:event_billing", pk=ev.id)
+
+
+@login_required
+@require_POST
+def event_billing_override_view(request, pk):
+    """Save optional per-event honorarium_mode / honorarium_amount / min_participants override."""
+    ev = get_object_or_404(CalendarEvent, pk=pk)
+    can_manage = _has_billing_manage_access(request.user) or ev.user_id == request.user.id
+    if not can_manage:
+        return HttpResponse("Kein Zugriff.", status=403)
+    hmode = (request.POST.get("honorarium_mode") or "").strip()
+    if hmode == "" or hmode in dict(HONORARIUM_MODE_CHOICES):
+        ev.honorarium_mode = hmode
+    ev.honorarium_amount = parse_decimal_or_none(request.POST.get("honorarium_amount"))
+    raw_min = (request.POST.get("min_participants") or "").strip()
+    ev.min_participants = int(raw_min) if raw_min.isdigit() and int(raw_min) > 0 else None
+    ev.save(update_fields=["honorarium_mode", "honorarium_amount", "min_participants"])
+    messages.success(request, "Termin-Kalkulation aktualisiert.")
     return redirect("cal_kit:event_billing", pk=ev.id)

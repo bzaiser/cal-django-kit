@@ -176,34 +176,79 @@
                 </div>
 
                 {% localize off %}
-                <div class="border-top pt-2 row g-2">
+                <div class="border-top pt-2 row g-2" id="cteOffCostBox">
                     <div class="col-6">
                         <label class="form-label fw-semibold mb-1">Gebühr (€)</label>
-                        <input type="number" step="0.01" name="fee_amount" class="form-control form-control-sm" value="{% if o and o.fee_amount is not None %}{{ o.fee_amount }}{% endif %}">
+                        <input type="number" step="0.01" name="fee_amount" id="cteOffFee" class="form-control form-control-sm" value="{% if o and o.fee_amount is not None %}{{ o.fee_amount }}{% endif %}">
                     </div>
                     <div class="col-6">
                         <label class="form-label fw-semibold mb-1">Nichtmitgl. (€)</label>
-                        <input type="number" step="0.01" name="fee_non_member" class="form-control form-control-sm" value="{% if o and o.fee_non_member is not None %}{{ o.fee_non_member }}{% endif %}">
+                        <input type="number" step="0.01" name="fee_non_member" id="cteOffFeeNonMem" class="form-control form-control-sm" value="{% if o and o.fee_non_member is not None %}{{ o.fee_non_member }}{% endif %}">
                     </div>
                     <div class="col-6">
                         <label class="form-label fw-semibold mb-1">Ermäßigt (€)</label>
-                        <input type="number" step="0.01" name="fee_reduced" class="form-control form-control-sm" value="{% if o and o.fee_reduced is not None %}{{ o.fee_reduced }}{% endif %}">
+                        <input type="number" step="0.01" name="fee_reduced" id="cteOffFeeRed" class="form-control form-control-sm" value="{% if o and o.fee_reduced is not None %}{{ o.fee_reduced }}{% endif %}">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold mb-1">Vergütungsart</label>
+                        <select name="honorarium_mode" id="cteOffHonMode" class="form-select form-select-sm">
+                            {% for hk, hl in honorarium_mode_choices %}
+                            <option value="{{ hk }}" {% if o and o.honorarium_mode == hk %}selected{% elif not o and hk == 'flat' %}selected{% endif %}>{{ hl }}</option>
+                            {% endfor %}
+                        </select>
                     </div>
                     <div class="col-6">
                         <label class="form-label fw-semibold mb-1">Honorar (€)</label>
-                        <input type="number" step="0.01" name="honorarium_amount" class="form-control form-control-sm" value="{% if o and o.honorarium_amount is not None %}{{ o.honorarium_amount }}{% endif %}">
+                        <input type="number" step="0.01" name="honorarium_amount" id="cteOffHon" class="form-control form-control-sm" value="{% if o and o.honorarium_amount is not None %}{{ o.honorarium_amount }}{% endif %}">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold mb-1">Gepl. Nebenkosten (€)</label>
+                        <input type="number" step="0.01" name="estimated_extra_costs" id="cteOffExtra" class="form-control form-control-sm" placeholder="Raum, Material …" value="{% if o and o.estimated_extra_costs is not None %}{{ o.estimated_extra_costs }}{% endif %}">
                     </div>
                     <div class="col-4">
                         <label class="form-label fw-semibold mb-1">Dauer (Min)</label>
-                        <input type="number" name="default_duration_minutes" data-cte-bind="default_duration_minutes" class="form-control form-control-sm" value="{{ o.default_duration_minutes|default:120 }}">
+                        <input type="number" name="default_duration_minutes" id="cteOffDur" data-cte-bind="default_duration_minutes" class="form-control form-control-sm" value="{{ o.default_duration_minutes|default:120 }}">
                     </div>
                     <div class="col-4">
                         <label class="form-label fw-semibold mb-1">Min TN</label>
-                        <input type="number" name="min_participants" class="form-control form-control-sm" value="{% if o and o.min_participants %}{{ o.min_participants }}{% endif %}">
+                        <input type="number" name="min_participants" id="cteOffMinTn" class="form-control form-control-sm" value="{% if o and o.min_participants %}{{ o.min_participants }}{% endif %}">
                     </div>
                     <div class="col-4">
                         <label class="form-label fw-semibold mb-1">Max TN</label>
-                        <input type="number" name="max_participants" class="form-control form-control-sm" value="{% if o and o.max_participants %}{{ o.max_participants }}{% endif %}">
+                        <input type="number" name="max_participants" id="cteOffMaxTn" class="form-control form-control-sm" value="{% if o and o.max_participants %}{{ o.max_participants }}{% endif %}">
+                    </div>
+
+                    <div class="col-12 mt-2">
+                        <div class="border rounded-3 p-2 bg-body-tertiary d-flex flex-column gap-1" id="cteOffCalcPanel" style="font-size: 0.78rem;">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-semibold"><i class="bi bi-calculator me-1 text-primary"></i>Kalkulation &amp; Preisvorschlag</span>
+                                <span id="cteCalcBadge" class="badge bg-body-secondary text-body border">—</span>
+                            </div>
+                            <div id="cteCalcSummary" class="text-muted">Honorar/Nebenkosten &amp; Min. TN eingeben für Break-Even und Preisvorschlag.</div>
+                            <div id="cteCalcSuggestWrap" class="d-none pt-1 d-flex flex-wrap gap-1 align-items-center">
+                                <button type="button" id="cteBtnApplyBe" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2" style="font-size:0.74rem;"></button>
+                                <button type="button" id="cteBtnApplyBuf" class="btn btn-sm btn-outline-success rounded-pill py-0 px-2" style="font-size:0.74rem;"></button>
+                                <button type="button" id="cteBtnApplyTier" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" style="font-size:0.74rem;" title="Vollzahler +20 % &amp; Ermäßigt −20 % (auf 5 € gerundet)">Staffel ±20 %</button>
+                            </div>
+                            <details class="mt-1">
+                                <summary class="text-muted" style="cursor:pointer;">Tarif-Mix schätzen (optional)</summary>
+                                <div class="row g-1 mt-1">
+                                    <div class="col-4">
+                                        <label class="form-label mb-0 text-muted" style="font-size:0.7rem;">Standard %</label>
+                                        <input type="number" min="0" max="100" id="cteMixStd" class="form-control form-control-sm py-0 px-1" value="50">
+                                    </div>
+                                    <div class="col-4">
+                                        <label class="form-label mb-0 text-muted" style="font-size:0.7rem;">Vollz. %</label>
+                                        <input type="number" min="0" max="100" id="cteMixNm" class="form-control form-control-sm py-0 px-1" value="40">
+                                    </div>
+                                    <div class="col-4">
+                                        <label class="form-label mb-0 text-muted" style="font-size:0.7rem;">Ermäß. %</label>
+                                        <input type="number" min="0" max="100" id="cteMixRed" class="form-control form-control-sm py-0 px-1" value="10">
+                                    </div>
+                                    <div class="col-12 text-muted pt-1" id="cteCalcMixLine"></div>
+                                </div>
+                            </details>
+                        </div>
                     </div>
                 </div>
                 {% endlocalize %}
@@ -211,4 +256,145 @@
         </aside>
     </form>
 </div>
+<script>
+(function () {
+    function num(id) {
+        var el = document.getElementById(id);
+        if (!el) return 0;
+        var v = parseFloat(String(el.value || '').replace(',', '.'));
+        return isNaN(v) ? 0 : v;
+    }
+    function roundUp5(v) {
+        if (!v || v <= 0) return 0;
+        return Math.ceil(v / 5) * 5;
+    }
+    function fmt(v) {
+        return Number(v || 0).toFixed(2).replace('.', ',') + ' €';
+    }
+    var sugBe = 0, sugBuf = 0;
+    function recalc() {
+        var fee = num('cteOffFee');
+        var feeNm = num('cteOffFeeNonMem');
+        var feeRed = num('cteOffFeeRed');
+        var hon = num('cteOffHon');
+        var extra = num('cteOffExtra');
+        var durMin = num('cteOffDur') || 120;
+        var minTn = Math.floor(num('cteOffMinTn'));
+        var modeEl = document.getElementById('cteOffHonMode');
+        var mode = modeEl ? modeEl.value : 'flat';
+
+        var fixedCost = extra;
+        var varCost = 0;
+        if (mode === 'per_hour') fixedCost += hon * (durMin / 60);
+        else if (mode === 'per_participant') varCost = hon;
+        else fixedCost += hon; // flat or per_session (1 session baseline)
+
+        var badge = document.getElementById('cteCalcBadge');
+        var sumEl = document.getElementById('cteCalcSummary');
+        var sugWrap = document.getElementById('cteCalcSuggestWrap');
+        var btnBe = document.getElementById('cteBtnApplyBe');
+        var btnBuf = document.getElementById('cteBtnApplyBuf');
+        var mixLine = document.getElementById('cteCalcMixLine');
+
+        if (fixedCost <= 0 && varCost <= 0) {
+            badge.className = 'badge bg-body-secondary text-body border';
+            badge.textContent = 'Keine Kosten';
+            sumEl.textContent = 'Honorar oder Nebenkosten eingeben für Break-Even und Preisvorschlag.';
+            sugWrap.classList.add('d-none');
+            return;
+        }
+
+        var parts = [];
+        var beStd = (fee - varCost) > 0 ? Math.ceil(fixedCost / (fee - varCost)) : null;
+        var beNm = (feeNm > 0 && (feeNm - varCost) > 0) ? Math.ceil(fixedCost / (feeNm - varCost)) : null;
+        var beRed = (feeRed > 0 && (feeRed - varCost) > 0) ? Math.ceil(fixedCost / (feeRed - varCost)) : null;
+        var cands = [beStd, beNm, beRed].filter(function (x) { return x !== null; });
+
+        if (cands.length > 1) {
+            var mn = Math.min.apply(null, cands);
+            var mx = Math.max.apply(null, cands);
+            parts.push('Kostendeckend ab <strong>' + mn + '–' + mx + ' TN</strong>' + (beStd !== null ? ' (Standard: ' + beStd + ' TN)' : ''));
+        } else if (beStd !== null) {
+            parts.push('Kostendeckend ab <strong>' + beStd + ' TN</strong>');
+        } else {
+            parts.push('Noch keine kostendeckende Gebühr eingetragen');
+        }
+
+        if (minTn > 0) {
+            var costAtMin = fixedCost + varCost * minTn;
+            var resAtMin = fee * minTn - costAtMin;
+            if (fee > 0) {
+                if (resAtMin >= 0) {
+                    badge.className = 'badge text-bg-success';
+                    badge.textContent = 'Kostendeckend ✓';
+                    parts.push('Bei Min. ' + minTn + ' TN: <strong class="text-success">+' + fmt(resAtMin) + ' Überschuss</strong>');
+                } else {
+                    badge.className = 'badge text-bg-danger';
+                    badge.textContent = 'Zuschuss nötig';
+                    parts.push('Bei Min. ' + minTn + ' TN: <strong class="text-danger">' + fmt(resAtMin) + ' Zuschuss</strong>');
+                }
+            } else {
+                badge.className = 'badge text-bg-warning';
+                badge.textContent = 'Preis fehlt';
+            }
+            var rawUnit = costAtMin / minTn;
+            sugBe = roundUp5(rawUnit);
+            sugBuf = roundUp5(rawUnit * 1.15);
+            btnBe.textContent = 'Kostendeckend: ' + sugBe + ' €';
+            btnBuf.textContent = '+15 % Puffer: ' + sugBuf + ' €';
+            sugWrap.classList.remove('d-none');
+        } else {
+            badge.className = 'badge bg-body-secondary text-body border';
+            badge.textContent = 'Min. TN fehlt';
+            sugWrap.classList.add('d-none');
+        }
+        sumEl.innerHTML = parts.join(' · ');
+
+        // Optional weighted mix calculation
+        if (mixLine) {
+            var wStd = Math.max(0, num('cteMixStd'));
+            var wNm = Math.max(0, num('cteMixNm'));
+            var wRed = Math.max(0, num('cteMixRed'));
+            var wSum = wStd + wNm + wRed;
+            if (wSum > 0 && fee > 0) {
+                var pNm = feeNm > 0 ? feeNm : fee;
+                var pRed = feeRed > 0 ? feeRed : fee;
+                var avgP = (wStd * fee + wNm * pNm + wRed * pRed) / wSum;
+                var beMix = (avgP - varCost) > 0 ? Math.ceil(fixedCost / (avgP - varCost)) : null;
+                mixLine.innerHTML = 'Ø-Erlös im Mix: <strong>' + fmt(avgP) + '</strong>' + (beMix !== null ? ' → Break-Even ab <strong>' + beMix + ' TN</strong>' : '');
+            } else {
+                mixLine.textContent = '';
+            }
+        }
+    }
+
+    ['cteOffFee', 'cteOffFeeNonMem', 'cteOffFeeRed', 'cteOffHon', 'cteOffExtra', 'cteOffDur', 'cteOffMinTn', 'cteOffMaxTn', 'cteOffHonMode', 'cteMixStd', 'cteMixNm', 'cteMixRed'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) {
+            el.addEventListener('input', recalc);
+            el.addEventListener('change', recalc);
+        }
+    });
+    var bBe = document.getElementById('cteBtnApplyBe');
+    if (bBe) bBe.addEventListener('click', function () {
+        var f = document.getElementById('cteOffFee');
+        if (f && sugBe > 0) { f.value = sugBe; f.dispatchEvent(new Event('input', { bubbles: true })); }
+    });
+    var bBuf = document.getElementById('cteBtnApplyBuf');
+    if (bBuf) bBuf.addEventListener('click', function () {
+        var f = document.getElementById('cteOffFee');
+        if (f && sugBuf > 0) { f.value = sugBuf; f.dispatchEvent(new Event('input', { bubbles: true })); }
+    });
+    var bTier = document.getElementById('cteBtnApplyTier');
+    if (bTier) bTier.addEventListener('click', function () {
+        var base = num('cteOffFee') || sugBe;
+        if (base <= 0) return;
+        var nm = document.getElementById('cteOffFeeNonMem');
+        var rd = document.getElementById('cteOffFeeRed');
+        if (nm) { nm.value = roundUp5(base * 1.2); nm.dispatchEvent(new Event('input', { bubbles: true })); }
+        if (rd) { rd.value = Math.max(5, Math.floor((base * 0.8) / 5) * 5); rd.dispatchEvent(new Event('input', { bubbles: true })); }
+    });
+    recalc();
+})();
+</script>
 {% endblock %}

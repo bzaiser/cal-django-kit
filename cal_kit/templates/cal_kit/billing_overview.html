@@ -32,6 +32,51 @@
     {% include "design_studio/components/kpi_card.html" with kpi_id="cal.billing.net" title="Netto-Ergebnis" value=total_net|floatformat:2 unit="€" icon="bi-graph-up" size="sm" state=3 target_tab="#billing-overview-table" %}
 </div>
 
+{% if program_rows %}
+<div class="card shadow-sm mb-4" id="billing-program-summary">
+    <div class="card-header fw-bold"><i class="bi bi-collection me-2 text-primary"></i>Programm- &amp; Projekt-Bilanz</div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Programm / Projekt</th>
+                    <th>Termine / TN</th>
+                    <th class="text-end">Soll / Ist Einnahmen</th>
+                    <th class="text-end">Honorar + Kosten</th>
+                    <th class="text-end">Ergebnis (Soll / Ist)</th>
+                    <th>Budget</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pr in program_rows %}
+                <tr>
+                    <td class="fw-semibold">{{ pr.program.title }}</td>
+                    <td class="small">{{ pr.event_count }} Termine · {{ pr.booked_count }} TN</td>
+                    <td class="text-end small">{{ pr.expected_revenue|floatformat:2 }} € / <strong>{{ pr.paid_revenue|floatformat:2 }} €</strong>{% if pr.extra_income > 0 %}<div class="text-success">+{{ pr.extra_income|floatformat:2 }} € Zuschuss</div>{% endif %}</td>
+                    <td class="text-end small">{{ pr.total_costs|floatformat:2 }} €</td>
+                    <td class="text-end small fw-bold">
+                        <span class="{% if pr.planned_net >= 0 %}text-success{% else %}text-danger{% endif %}">{{ pr.planned_net|floatformat:2 }} €</span>
+                        <span class="text-muted">/</span>
+                        <span class="{% if pr.actual_net >= 0 %}text-success{% else %}text-danger{% endif %}">{{ pr.actual_net|floatformat:2 }} €</span>
+                    </td>
+                    <td style="min-width: 120px;">
+                        {% if pr.budget > 0 %}
+                        <div class="small d-flex justify-content-between"><span>{{ pr.budget_pct }}%</span><span class="text-muted">{{ pr.budget|floatformat:0 }} €</span></div>
+                        <div class="progress" style="height: 5px;">
+                            <div class="progress-bar {% if pr.budget_status == 'danger' %}bg-danger{% elif pr.budget_status == 'warning' %}bg-warning{% else %}bg-success{% endif %}" style="width: {% if pr.budget_pct > 100 %}100{% else %}{{ pr.budget_pct }}{% endif %}%"></div>
+                        </div>
+                        {% else %}
+                        <span class="text-muted small">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
 <div class="card shadow-sm" id="billing-overview-table">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -43,7 +88,8 @@
                     <th>Teilnehmer</th>
                     <th>Bezahlt</th>
                     <th>Soll / Ist</th>
-                    <th>Honorar</th>
+                    <th>Kosten</th>
+                    <th>Break-Even</th>
                     <th>Ergebnis</th>
                     <th class="text-end">Aktion</th>
                 </tr>
@@ -59,7 +105,16 @@
                     <td>{{ row.summary.booked_count }}{% if row.event.max_participants %} / {{ row.event.max_participants }}{% endif %}</td>
                     <td><span class="badge text-bg-success">{{ row.summary.paid_count }}</span></td>
                     <td class="small">{{ row.summary.expected_revenue|floatformat:2 }} € / <strong>{{ row.summary.paid_revenue|floatformat:2 }} €</strong></td>
-                    <td class="small">{{ row.summary.honorarium|floatformat:2 }} €</td>
+                    <td class="small">{{ row.summary.total_costs|floatformat:2 }} €{% if row.summary.extra_expenses > 0 %}<div class="text-muted" style="font-size:0.72rem;">inkl. {{ row.summary.extra_expenses|floatformat:2 }} € NK</div>{% endif %}</td>
+                    <td class="small">
+                        {% if row.summary.remaining_to_break_even <= 0 %}
+                        <span class="badge text-bg-success">OK ✓</span>
+                        {% elif row.summary.break_even_standard is not None %}
+                        <span class="badge text-bg-warning">{{ row.summary.booked_count }} / {{ row.summary.break_even_standard }} TN</span>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
                     <td class="fw-bold {% if row.summary.net_result >= 0 %}text-success{% else %}text-danger{% endif %}">{{ row.summary.net_result|floatformat:2 }} €</td>
                     <td class="text-end text-nowrap">
                         <a href="{% url 'cal_kit:calendar' %}?date={{ row.event.start_at|date:'Y-m-d' }}&event={{ row.event.id }}" class="btn btn-sm btn-outline-secondary rounded-pill" title="Termin im Kalender öffnen"><i class="bi bi-calendar3"></i></a>
@@ -67,7 +122,7 @@
                     </td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="9" class="text-center text-muted py-4">Noch keine Termine mit Anmeldung oder Vorlage vorhanden.</td></tr>
+                <tr><td colspan="10" class="text-center text-muted py-4">Noch keine Termine mit Anmeldung oder Vorlage vorhanden.</td></tr>
                 {% endfor %}
             </tbody>
         </table>

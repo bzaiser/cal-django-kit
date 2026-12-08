@@ -22,6 +22,13 @@ WEEKDAY_CHOICES = [
     ("4", "Fr"), ("5", "Sa"), ("6", "So"),
 ]
 
+HONORARIUM_MODE_CHOICES = [
+    ("flat", "Pauschal gesamt"),
+    ("per_session", "Pro Termin / Einheit"),
+    ("per_hour", "Pro Stunde"),
+    ("per_participant", "Pro Teilnehmer"),
+]
+
 
 class CalendarCategory(models.Model):
     user = models.ForeignKey(
@@ -63,6 +70,7 @@ class Program(models.Model):
     show_in_nav = models.BooleanField(default=True)
     is_public = models.BooleanField(default=True)
     is_featured = models.BooleanField(default=False)
+    budget_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     position = models.PositiveIntegerField(default=0, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -128,7 +136,9 @@ class OfferingTemplate(models.Model):
     fee_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     fee_non_member = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     fee_reduced = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    honorarium_mode = models.CharField(max_length=20, choices=HONORARIUM_MODE_CHOICES, default="flat")
     honorarium_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    estimated_extra_costs = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     APPROVAL_STATUS_CHOICES = [
         ("draft", "Entwurf"),
         ("pending", "Wartet auf Freigabe"),
@@ -205,7 +215,10 @@ class CalendarEvent(models.Model):
     responsible_name = models.CharField(max_length=140, blank=True, default="")
     contract_ref = models.CharField(max_length=64, blank=True, default="", db_index=True)
     fee_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    honorarium_mode = models.CharField(max_length=20, choices=[("", "Wie Vorlage")] + HONORARIUM_MODE_CHOICES, blank=True, default="")
+    honorarium_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     allow_registration = models.BooleanField(default=False)
+    min_participants = models.PositiveIntegerField(null=True, blank=True)
     max_participants = models.PositiveIntegerField(null=True, blank=True)
     description = models.TextField(blank=True, default="")
     image = models.FileField(upload_to="cal_kit/events/%Y/%m/", blank=True, null=True)
