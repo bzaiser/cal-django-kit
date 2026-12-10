@@ -1021,9 +1021,19 @@ def offering_list_view(request):
         )
     qs = qs.order_by(*sort_map[sort_by])
 
+    import html as _html
+    import re as _re
+    from django.utils.html import strip_tags as _strip_tags
     offerings_list = list(qs)
-    if apps.is_installed("site_kit"):
-        for obj in offerings_list:
+    for obj in offerings_list:
+        obj.sorted_events = sorted(obj.events.all(), key=lambda ev: ev.start_at)
+        raw_d = (obj.description or "").strip()
+        if raw_d:
+            txt = _html.unescape(_strip_tags(raw_d)).replace("\xa0", " ")
+            obj.plain_description = _re.sub(r"\s+", " ", txt).strip()
+        else:
+            obj.plain_description = ""
+        if apps.is_installed("site_kit"):
             try:
                 obj.preview_url = reverse("site_kit:offering_preview", args=[obj.id])
             except Exception:
@@ -1613,7 +1623,8 @@ def program_list_view(request):
         else:
             pr_qs = OfferingTemplate.objects.filter(program=pr, is_active=True)
         pr.offering_count = pr_qs.count()
-        pr.scheduled_count = pr_qs.filter(events__is_public=True).distinct().count()
+        pr.scheduled_count = pr_qs.filter(events__isnull=False).distinct().count()
+        pr.public_scheduled_count = pr_qs.filter(events__is_public=True).distinct().count()
         pr.unscheduled_count = max(0, pr.offering_count - pr.scheduled_count)
         if getattr(pr, "status", "published") == "archived":
             archived_programs.append(pr)

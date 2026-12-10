@@ -88,6 +88,9 @@
                     {% else %}
                     <span class="badge text-bg-success">{{ prog.scheduled_count }} mit Terminen</span>
                     {% endif %}
+                    {% if prog.public_scheduled_count < prog.scheduled_count %}
+                    <span class="badge bg-body-secondary text-body border" title="Einige Termine sind noch nicht als öffentlich markiert">davon {{ prog.public_scheduled_count }} öffentlich</span>
+                    {% endif %}
                 {% endif %}
             </div>
             <div class="d-flex flex-wrap align-items-center gap-1">
@@ -219,6 +222,9 @@
                     <span class="badge text-bg-warning">{{ prog.scheduled_count }}/{{ prog.offering_count }} mit Terminen</span>
                     {% else %}
                     <span class="badge text-bg-success">{{ prog.scheduled_count }} mit Terminen</span>
+                    {% endif %}
+                    {% if prog.public_scheduled_count < prog.scheduled_count %}
+                    <span class="badge bg-body-secondary text-body border" title="Einige Termine sind noch nicht als öffentlich markiert">davon {{ prog.public_scheduled_count }} öffentlich</span>
                     {% endif %}
                 {% endif %}
             </div>
