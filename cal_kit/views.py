@@ -1026,7 +1026,22 @@ def offering_list_view(request):
     from django.utils.html import strip_tags as _strip_tags
     offerings_list = list(qs)
     for obj in offerings_list:
-        obj.sorted_events = sorted(obj.events.all(), key=lambda ev: ev.start_at)
+        evs = sorted(obj.events.all(), key=lambda ev: ev.start_at)
+        for ev in evs:
+            ev.custom_dates_summary = ""
+            if ev.recurrence_rule == "custom" and isinstance(ev.custom_dates_json, list) and len(ev.custom_dates_json) > 1:
+                day_parts = []
+                for cd in ev.custom_dates_json:
+                    if isinstance(cd, dict) and cd.get("date"):
+                        try:
+                            d_o = datetime.strptime(str(cd["date"])[:10], "%Y-%m-%d").date()
+                            day_parts.append(d_o.strftime("%d.%m."))
+                        except ValueError:
+                            pass
+                if len(day_parts) > 1:
+                    preview = " · ".join(day_parts[:4]) + (" …" if len(day_parts) > 4 else "")
+                    ev.custom_dates_summary = f"{len(day_parts)} Kurstage: {preview}"
+        obj.sorted_events = evs
         raw_d = (obj.description or "").strip()
         if raw_d:
             txt = _html.unescape(_strip_tags(raw_d)).replace("\xa0", " ")
@@ -1364,7 +1379,12 @@ def offering_create_event_view(request, pk):
 
     custom_dates = []
     if rule == "custom":
-        custom_dates = _parse_custom_dates_from_post(request, start_dt, end_dt)
+        custom_dates = _parse_custom_dates_from_post(
+            request,
+            start_dt,
+            end_dt,
+            include_start=bool((request.POST.get("start_date") or "").strip()),
+        )
         if custom_dates:
             f_start = _parse_dt(f"{custom_dates[0]['date']}T{custom_dates[0]['start']}")
             f_end = _parse_dt(f"{custom_dates[0]['date']}T{custom_dates[0]['end']}")
@@ -1700,7 +1720,7 @@ def billing_overview_view(request):
     })
 
 
-def _parse_custom_dates_from_post(request, fallback_start, fallback_end) -> list:
+def _parse_custom_dates_from_post(request, fallback_start, fallback_end, include_start: bool = False) -> list:
     dates = request.POST.getlist("custom_date")
     starts = request.POST.getlist("custom_start")
     ends = request.POST.getlist("custom_end")
@@ -1708,6 +1728,10 @@ def _parse_custom_dates_from_post(request, fallback_start, fallback_end) -> list
     def_e = timezone.localtime(fallback_end).strftime("%H:%M") if fallback_end else "19:00"
     rows = []
     seen = set()
+    if include_start and fallback_start:
+        fs_d = timezone.localtime(fallback_start).strftime("%Y-%m-%d")
+        seen.add((fs_d, def_s))
+        rows.append({"date": fs_d, "start": def_s, "end": def_e})
     for idx, d_raw in enumerate(dates):
         d_str = (d_raw or "").strip()[:10]
         if not d_str:

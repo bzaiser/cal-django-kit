@@ -808,6 +808,29 @@ class CalKitTests(TestCase):
         self.assertContains(res, asset.url)
         self.assertContains(res, f'id="remImg-{o.id}"')
 
+    def test_offering_create_event_custom_dates_preserves_start_date(self):
+        from cal_kit.models import CalendarEvent, OfferingTemplate
+
+        tpl = OfferingTemplate.objects.create(user=self.user, title="Tonobjekte", is_active=True)
+        resp = self.client.post(f"/calendar/offerings/{tpl.id}/create-event/", {
+            "start_date": "2026-03-14",
+            "start_time": "10:00",
+            "end_time": "17:00",
+            "recurrence_rule": "custom",
+            "custom_date": ["2026-03-15"],
+            "custom_start": ["10:00"],
+            "custom_end": ["16:00"],
+        })
+        self.assertEqual(resp.status_code, 302)
+        ev = CalendarEvent.objects.get(offering_template=tpl)
+        self.assertEqual(ev.recurrence_rule, "custom")
+        self.assertEqual([d["date"] for d in ev.custom_dates_json], ["2026-03-14", "2026-03-15"])
+        self.assertEqual(ev.start_at.strftime("%Y-%m-%d"), "2026-03-14")
+
+        list_resp = self.client.get("/calendar/offerings/?reset=1", follow=True)
+        self.assertContains(list_resp, "2 Kurstage: 14.03. · 15.03.")
+        self.assertContains(list_resp, f"/calendar/events/{ev.id}/billing/")
+
 
 if __name__ == "__main__":
     from django.test.runner import DiscoverRunner

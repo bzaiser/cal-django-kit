@@ -99,7 +99,7 @@
                         <div class="d-flex flex-wrap gap-1 mt-2">
                             {% for ev in o.sorted_events %}
                             <a href="{% url 'cal_kit:event_billing' ev.id %}" class="badge rounded-pill text-decoration-none {% if ev.is_public %}bg-primary-subtle text-primary-emphasis border border-primary-subtle{% else %}bg-body-secondary text-body border{% endif %}" title="{% if ev.is_public %}Öffentlicher Termin{% else %}Intern / Entwurf{% endif %} — Klicken für Termin &amp; Abrechnung">
-                                <i class="bi bi-calendar-event me-1"></i>{{ ev.start_at|date:"d.m.Y H:i" }}{% if ev.location %} · {{ ev.location|truncatechars:18 }}{% endif %}{% if not ev.is_public %} <span class="opacity-75">(Entwurf)</span>{% endif %}
+                                <i class="bi bi-calendar-event me-1"></i>{% if ev.custom_dates_summary %}{{ ev.custom_dates_summary }}{% else %}{{ ev.start_at|date:"d.m.Y H:i" }}{% endif %}{% if ev.location %} · {{ ev.location|truncatechars:18 }}{% endif %}{% if not ev.is_public %} <span class="opacity-75">(Entwurf)</span>{% endif %}
                             </a>
                             {% endfor %}
                         </div>
@@ -189,7 +189,8 @@
                         <input type="number" min="1" max="104" name="repeat_count" class="form-control form-control-sm" placeholder="z. B. 13">
                     </div>
                     <div class="col-12 cal-rec-custom d-none">
-                        <label class="form-label small fw-semibold mb-1">Zusätzliche Kurstage (1 gemeinsamer Kurs &amp; Anmeldung)</label>
+                        <label class="form-label small fw-semibold mb-0">Zusätzliche Kurstage (1 gemeinsamer Kurs &amp; Anmeldung)</label>
+                        <div class="form-text mt-0 mb-1" style="font-size: 0.75rem;">Das Startdatum oben zählt automatisch als 1. Kurstag.</div>
                         <div class="cal-custom-dates-list d-flex flex-column gap-1 mb-1"></div>
                         <button type="button" class="btn btn-xs btn-sm btn-outline-primary rounded-pill cal-add-custom-date">+ Weiteren Kurstag hinzufügen</button>
                     </div>
@@ -282,7 +283,7 @@ document.addEventListener('DOMContentLoaded', function () {
             modal.querySelectorAll('.cal-rec-regular').forEach(function (el) { el.classList.toggle('d-none', isCustom); });
             if (isCustom) {
                 var list = modal.querySelector('.cal-custom-dates-list');
-                if (list && !list.children.length) addDateRow(modal, true);
+                if (list && !list.children.length) addDateRow(modal, false);
             }
         }
         sel.addEventListener('change', toggleRec);
