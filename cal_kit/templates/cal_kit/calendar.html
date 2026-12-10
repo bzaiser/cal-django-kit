@@ -583,6 +583,7 @@
                                         <option value="weekly">{% trans "Wöchentlich" %}</option>
                                         <option value="monthly">{% trans "Monatlich" %}</option>
                                         <option value="yearly">{% trans "Jährlich" %}</option>
+                                        <option value="custom">{% trans "Freie Kurstage (eigene Uhrzeiten)" %}</option>
                                     </select>
                                 </div>
                                 <div class="col-3">
@@ -607,6 +608,17 @@
                                     <button type="button" class="cal-icon-btn cal-wd-btn" data-wd="6">So</button>
                                 </div>
                             </div>
+                            <input type="hidden" name="occ_id" id="calEvOccId" value="">
+                            <div id="calEvCustomDaysRow" class="mt-2 d-none">
+                                <input type="hidden" name="form_has_custom_dates" id="calEvHasCustomDates" value="">
+                                <label class="form-label small fw-semibold mb-1">{% trans "Kurstage (1 gemeinsamer Kurs & Anmeldung)" %}</label>
+                                <div id="calEvCustomDaysList" class="d-flex flex-column gap-1"></div>
+                                <button type="button" id="calEvAddCustomDay" class="btn btn-sm btn-outline-primary rounded-pill mt-1"><i class="bi bi-plus-lg me-1"></i>{% trans "Kurstag hinzufügen" %}</button>
+                            </div>
+                            <div id="calEvDailyConvertRow" class="mt-2 d-none">
+                                <button type="button" id="calEvConvertToCustom" class="btn btn-sm btn-outline-secondary rounded-pill"><i class="bi bi-calendar-week me-1"></i>{% trans "In Einzeltage mit eigenen Uhrzeiten umwandeln" %}</button>
+                            </div>
+                            <div id="calEvSeriesHint" class="small text-muted mt-2 d-none"></div>
                         </div>
 
                         <div class="row g-2">
@@ -926,7 +938,76 @@ document.addEventListener('DOMContentLoaded', function () {
     function toggleWeekdayRow(rule) {
         var row = document.getElementById('calEvWeekdaysRow');
         if (row) row.classList.toggle('d-none', rule !== 'weekly');
+        var cRow = document.getElementById('calEvCustomDaysRow');
+        if (cRow) cRow.classList.toggle('d-none', rule !== 'custom');
+        var hasC = document.getElementById('calEvHasCustomDates');
+        if (hasC) hasC.value = rule === 'custom' ? '1' : '';
+        var dRow = document.getElementById('calEvDailyConvertRow');
+        if (dRow) dRow.classList.toggle('d-none', rule !== 'daily');
+        var intEl = document.getElementById('calEvInterval');
+        var untEl = document.getElementById('calEvUntil');
+        if (intEl) intEl.disabled = rule === 'custom';
+        if (untEl) untEl.disabled = rule === 'custom';
+        if (rule === 'custom') {
+            var list = document.getElementById('calEvCustomDaysList');
+            if (list && !list.children.length) {
+                var sv = document.getElementById('calEvStart').value || '';
+                var evv = document.getElementById('calEvEnd').value || '';
+                addCustomDayRow(sv.slice(0, 10), sv.slice(11, 16), evv.slice(11, 16));
+            }
+        }
     }
+    function addCustomDayRow(d, s, e) {
+        var list = document.getElementById('calEvCustomDaysList');
+        if (!list) return;
+        var row = document.createElement('div');
+        row.className = 'd-flex gap-1 align-items-center cal-custom-day';
+        row.innerHTML = '<input type="date" name="custom_date" class="form-control form-control-sm">' +
+            '<input type="time" name="custom_start" class="form-control form-control-sm" style="max-width:110px">' +
+            '<input type="time" name="custom_end" class="form-control form-control-sm" style="max-width:110px">' +
+            '<button type="button" class="btn btn-sm btn-outline-danger cal-custom-day-del" title="Entfernen">&times;</button>';
+        row.querySelector('[name=custom_date]').value = d || '';
+        row.querySelector('[name=custom_start]').value = s || '';
+        row.querySelector('[name=custom_end]').value = e || '';
+        row.querySelector('.cal-custom-day-del').addEventListener('click', function () {
+            if (list.children.length > 1) row.remove();
+        });
+        list.appendChild(row);
+    }
+    function renderCustomDays(days) {
+        var list = document.getElementById('calEvCustomDaysList');
+        if (!list) return;
+        list.innerHTML = '';
+        (days || []).forEach(function (cd) { if (cd && cd.date) addCustomDayRow(cd.date, cd.start, cd.end); });
+    }
+    document.getElementById('calEvAddCustomDay')?.addEventListener('click', function () {
+        var list = document.getElementById('calEvCustomDaysList');
+        var last = list && list.lastElementChild;
+        var d = '', s = '', e = '';
+        if (last) {
+            var ld = last.querySelector('[name=custom_date]').value;
+            s = last.querySelector('[name=custom_start]').value;
+            e = last.querySelector('[name=custom_end]').value;
+            if (ld) { var nd = new Date(ld + 'T12:00:00'); nd.setDate(nd.getDate() + 1); d = nd.toISOString().slice(0, 10); }
+        }
+        addCustomDayRow(d, s, e);
+    });
+    document.getElementById('calEvConvertToCustom')?.addEventListener('click', function () {
+        var sv = document.getElementById('calEvStart').value || '';
+        var evv = document.getElementById('calEvEnd').value || '';
+        var until = document.getElementById('calEvUntil').value || sv.slice(0, 10);
+        var step = Math.max(1, parseInt(document.getElementById('calEvInterval').value, 10) || 1);
+        var days = [];
+        var cur = new Date(sv.slice(0, 10) + 'T12:00:00');
+        var end = new Date(until + 'T12:00:00');
+        while (cur <= end && days.length < 60) {
+            days.push({ date: cur.toISOString().slice(0, 10), start: sv.slice(11, 16), end: evv.slice(11, 16) });
+            cur.setDate(cur.getDate() + step);
+        }
+        renderCustomDays(days);
+        document.getElementById('calEvRecurrenceRule').value = 'custom';
+        toggleWeekdayRow('custom');
+    });
     document.getElementById('calEvRecurrenceRule').addEventListener('change', function () {
         toggleWeekdayRow(this.value);
     });
@@ -1013,7 +1094,19 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('calEvRecurrenceRule').value = rule;
         document.getElementById('calEvInterval').value = opts.recurrence_interval || 1;
         document.getElementById('calEvUntil').value = opts.recurrence_until || '';
+        renderCustomDays(opts.custom_dates || []);
         toggleWeekdayRow(rule);
+        var occIdEl = document.getElementById('calEvOccId');
+        if (occIdEl) occIdEl.value = (opts.is_recurring && opts.occ_id) ? String(opts.occ_id) : '';
+        var sHint = document.getElementById('calEvSeriesHint');
+        if (sHint) {
+            if (opts.pk && opts.is_recurring) {
+                sHint.innerHTML = '<i class="bi bi-info-circle me-1"></i>Sie bearbeiten den gesamten Kurs (alle Tage).' + (opts.occ_label ? ' Angeklickt: ' + opts.occ_label + '.' : '');
+                sHint.classList.remove('d-none');
+            } else {
+                sHint.classList.add('d-none');
+            }
+        }
         setWeekdays(opts.recurrence_weekdays || '');
         document.getElementById('calEvLocation').value = opts.location || '';
         var refEl = document.getElementById('calEvResourceRef');
@@ -1120,12 +1213,19 @@ document.addEventListener('DOMContentLoaded', function () {
     var targetEventId = new URLSearchParams(window.location.search).get('event');
     function openCalendarEventObj(ev) {
         var ext = ev.extendedProps || {};
+        var useMaster = !!(ext.is_recurring && ext.master_start);
+        var occLabel = '';
+        if (ext.is_recurring && ev.start) {
+            try { occLabel = ev.start.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }); } catch (e) { occLabel = ''; }
+        }
         openModal({
             pk: ext.master_id || ev.id,
             occ_id: ev.id,
+            occ_label: occLabel,
+            custom_dates: ext.custom_dates || [],
             title: ev.title,
-            start: toLocalInput(ev.start),
-            end: toLocalInput(ev.end || ev.start),
+            start: useMaster ? toLocalInput(new Date(ext.master_start)) : toLocalInput(ev.start),
+            end: useMaster ? toLocalInput(new Date(ext.master_end || ext.master_start)) : toLocalInput(ev.end || ev.start),
             allDay: ev.allDay,
             location: ext.location,
             resource_ref: ext.resource_ref || '',

@@ -831,6 +831,44 @@ class CalKitTests(TestCase):
         self.assertContains(list_resp, "2 Kurstage: 14.03. · 15.03.")
         self.assertContains(list_resp, f"/calendar/events/{ev.id}/billing/")
 
+    def test_modal_save_keeps_custom_series_and_occurrence_start(self):
+        from datetime import date, datetime as _dt
+        from django.utils import timezone as _tz
+        from cal_kit.models import CalendarEvent
+
+        aware = lambda s: _tz.make_aware(_dt.strptime(s, "%Y-%m-%d %H:%M"))
+        ev = CalendarEvent.objects.create(
+            user=self.user, title="Ton", start_at=aware("2026-03-14 10:00"), end_at=aware("2026-03-14 17:00"),
+            recurrence_rule="custom",
+            custom_dates_json=[{"date": "2026-03-14", "start": "10:00", "end": "17:00"}, {"date": "2026-03-15", "start": "10:00", "end": "16:00"}],
+        )
+        # Altes Modal: leere Regel, keine Kurstage -> Serie bleibt
+        r = self.client.post("/calendar/save/", {"pk": str(ev.id), "title": "Ton neu", "start_at": "2026-03-15T10:00", "end_at": "2026-03-15T16:00", "recurrence_rule": ""}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(r.status_code, 200)
+        ev.refresh_from_db()
+        self.assertEqual(ev.recurrence_rule, "custom")
+        self.assertEqual(len(ev.custom_dates_json), 2)
+        self.assertEqual(_tz.localtime(ev.start_at).strftime("%Y-%m-%d %H:%M"), "2026-03-14 10:00")
+        # Neues Modal: Kurstage mit eigenen Uhrzeiten
+        self.client.post("/calendar/save/", {
+            "pk": str(ev.id), "title": "Ton", "start_at": "2026-03-14T10:00", "end_at": "2026-03-14T17:00",
+            "recurrence_rule": "custom", "form_has_custom_dates": "1",
+            "custom_date": ["2026-03-14", "2026-03-15"], "custom_start": ["10:00", "10:00"], "custom_end": ["17:00", "15:00"],
+        }, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        ev.refresh_from_db()
+        self.assertEqual(ev.custom_dates_json[1]["end"], "15:00")
+
+        daily = CalendarEvent.objects.create(
+            user=self.user, title="Zwei Tage", start_at=aware("2026-03-14 10:00"), end_at=aware("2026-03-14 17:00"),
+            recurrence_rule="daily", recurrence_until=date(2026, 3, 15),
+        )
+        self.client.post("/calendar/save/", {
+            "pk": str(daily.id), "occ_id": f"{daily.id}_202603151000", "title": "Zwei Tage", "start_at": "2026-03-15T09:00", "end_at": "2026-03-15T16:00",
+            "recurrence_rule": "daily", "recurrence_interval": "1", "recurrence_until": "2026-03-15",
+        }, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        daily.refresh_from_db()
+        self.assertEqual(_tz.localtime(daily.start_at).strftime("%Y-%m-%d %H:%M"), "2026-03-14 09:00")
+
     def test_offering_multiday_mode_and_staff_delete_with_next_redirect(self):
         from django.contrib.auth import get_user_model
         from cal_kit.models import CalendarEvent, OfferingTemplate

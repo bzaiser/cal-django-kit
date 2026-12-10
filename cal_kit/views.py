@@ -308,6 +308,9 @@ def events_json_view(request):
                 "recurrence_interval": ev.recurrence_interval,
                 "recurrence_until": ev.recurrence_until.isoformat() if ev.recurrence_until else "",
                 "recurrence_weekdays": ev.recurrence_weekdays,
+                "master_start": timezone.localtime(ev.start_at).isoformat() if timezone.is_aware(ev.start_at) else ev.start_at.isoformat(),
+                "master_end": timezone.localtime(ev.end_at).isoformat() if timezone.is_aware(ev.end_at) else ev.end_at.isoformat(),
+                "custom_dates": ev.custom_dates_json if (ev.recurrence_rule == "custom" and isinstance(ev.custom_dates_json, list)) else [],
                 "category_id": ev.category_id,
                 "category_name": ev.category.name if ev.category else "",
                 "offering_template_id": ev.offering_template_id,
@@ -603,9 +606,22 @@ def save_event_view(request):
         raw_icon = (request.POST.get("icon") or "").strip()[:40]
         ev.icon = raw_icon if (raw_icon.startswith("bi-") or raw_icon == "none") else ""
 
+    prev_rule = ev.recurrence_rule if ev.pk else "none"
+    prev_start = ev.start_at if ev.pk else None
+    if ev.pk:
+        try:
+            prev_start = CalendarEvent.objects.only("start_at").get(pk=ev.pk).start_at
+        except CalendarEvent.DoesNotExist:
+            prev_start = None
     if "recurrence_rule" in request.POST:
-        rule = (request.POST.get("recurrence_rule") or "none").strip()
-        ev.recurrence_rule = rule if rule in dict(RECURRENCE_CHOICES) else "none"
+        rule = (request.POST.get("recurrence_rule") or "").strip()
+        if rule in dict(RECURRENCE_CHOICES):
+            ev.recurrence_rule = rule
+        elif ev.pk and prev_rule and prev_rule != "none":
+            # Leeres/unbekanntes Feld darf eine bestehende Serie nie aufloesen.
+            ev.recurrence_rule = prev_rule
+        else:
+            ev.recurrence_rule = "none"
     if "recurrence_interval" in request.POST:
         try:
             ev.recurrence_interval = max(1, min(99, int(request.POST.get("recurrence_interval") or 1)))
@@ -628,8 +644,28 @@ def save_event_view(request):
         ev.recurrence_weekdays = ",".join(valid_wd) if ev.recurrence_rule == "weekly" else ""
     elif ev.recurrence_rule != "weekly":
         ev.recurrence_weekdays = ""
+    # Vorkommen einer Serie bearbeitet: Datum des Serienstarts behalten, nur Uhrzeit uebernehmen.
+    occ_raw = (request.POST.get("occ_id") or "").strip()
+    if (
+        ev.pk and prev_start and "_" in occ_raw
+        and ev.recurrence_rule in ("daily", "weekly", "monthly", "yearly")
+        and prev_rule == ev.recurrence_rule
+    ):
+        try:
+            occ_date = datetime.strptime(occ_raw.split("_", 1)[1][:8], "%Y%m%d").date()
+        except ValueError:
+            occ_date = None
+        master_date = timezone.localtime(prev_start).date()
+        if occ_date and occ_date != master_date and timezone.localtime(ev.start_at).date() == occ_date:
+            duration = ev.end_at - ev.start_at
+            loc_s = timezone.localtime(ev.start_at)
+            ev.start_at = loc_s.replace(year=master_date.year, month=master_date.month, day=master_date.day)
+            ev.end_at = ev.start_at + duration
     if ev.recurrence_rule == "custom":
-        ev.custom_dates_json = _parse_custom_dates_from_post(request, ev.start_at, ev.end_at)
+        has_custom_form = request.POST.get("form_has_custom_dates") == "1" or bool(request.POST.getlist("custom_date"))
+        existing = ev.custom_dates_json if isinstance(ev.custom_dates_json, list) else []
+        if has_custom_form or not existing or prev_rule != "custom":
+            ev.custom_dates_json = _parse_custom_dates_from_post(request, ev.start_at, ev.end_at)
         if ev.custom_dates_json:
             first_d = ev.custom_dates_json[0]
             f_start = _parse_dt(f"{first_d['date']}T{first_d['start']}")
