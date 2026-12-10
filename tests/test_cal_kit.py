@@ -927,6 +927,52 @@ class CalKitTests(TestCase):
         unlinked.refresh_from_db()
         self.assertEqual(unlinked.offering_template_id, tpl2.id)
 
+    def test_weekly_series_skip_bw_holidays_and_file_cache(self):
+        import json
+        import tempfile
+        import time
+        from pathlib import Path
+        from django.test import override_settings
+        from cal_kit.models import CalendarEvent, OfferingTemplate
+
+        tpl = OfferingTemplate.objects.create(user=self.user, title="Montagskurs BW", is_active=True)
+        with tempfile.TemporaryDirectory() as media_tmp:
+            # Pre-populate the 1-year file cache so test runs 100% offline without external HTTP calls
+            cache_dir = Path(media_tmp) / "cal_kit"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            (cache_dir / "holidays_DE-BW_2026.json").write_text(
+                json.dumps({
+                    "state": "DE-BW",
+                    "year": 2026,
+                    "fetched_at": time.time(),
+                    "ranges": [
+                        ["2026-03-30", "2026-04-11"],
+                        ["2026-05-25", "2026-06-05"],
+                    ],
+                }),
+                encoding="utf-8",
+            )
+            with override_settings(MEDIA_ROOT=media_tmp):
+                resp = self.client.post(f"/calendar/offerings/{tpl.id}/create-event/", {
+                    "start_date": "2026-03-09",
+                    "start_time": "16:30",
+                    "end_time": "19:30",
+                    "recurrence_rule": "weekly",
+                    "recurrence_weekdays": ["0"],
+                    "repeat_count": "15",
+                    "skip_holidays": "1",
+                    "holiday_state": "DE-BW",
+                })
+                self.assertEqual(resp.status_code, 302)
+                ev = CalendarEvent.objects.get(offering_template=tpl)
+                self.assertEqual(ev.recurrence_rule, "custom")
+                dates = [d["date"] for d in ev.custom_dates_json]
+                self.assertEqual(len(dates), 15)
+                self.assertEqual(dates[0], "2026-03-09")
+                self.assertEqual(dates[-1], "2026-07-13")
+                for holiday_mon in ("2026-03-30", "2026-04-06", "2026-05-25", "2026-06-01"):
+                    self.assertNotIn(holiday_mon, dates)
+
 
 if __name__ == "__main__":
     from django.test.runner import DiscoverRunner

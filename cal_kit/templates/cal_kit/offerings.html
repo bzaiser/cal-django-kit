@@ -214,7 +214,7 @@
                     </div>
                     <div class="col-12 cal-rec-weekly d-none">
                         <label class="form-label small fw-semibold mb-1">Wochentage (bei wöchentlich)</label>
-                        <div class="d-flex flex-wrap gap-2 small">
+                        <div class="d-flex flex-wrap gap-2 small mb-2">
                             <label class="form-check-label"><input type="checkbox" name="recurrence_weekdays" value="0" class="form-check-input"> Mo</label>
                             <label class="form-check-label"><input type="checkbox" name="recurrence_weekdays" value="1" class="form-check-input"> Di</label>
                             <label class="form-check-label"><input type="checkbox" name="recurrence_weekdays" value="2" class="form-check-input"> Mi</label>
@@ -222,6 +222,17 @@
                             <label class="form-check-label"><input type="checkbox" name="recurrence_weekdays" value="4" class="form-check-input"> Fr</label>
                             <label class="form-check-label"><input type="checkbox" name="recurrence_weekdays" value="5" class="form-check-input"> Sa</label>
                             <label class="form-check-label"><input type="checkbox" name="recurrence_weekdays" value="6" class="form-check-input"> So</label>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 p-2 rounded border bg-body-tertiary small">
+                            <label class="form-check-label d-inline-flex align-items-center gap-1 fw-semibold mb-0">
+                                <input type="checkbox" name="skip_holidays" value="1" class="form-check-input mt-0">
+                                Schulferien &amp; Feiertage überspringen
+                            </label>
+                            <select name="holiday_state" class="form-select form-select-sm" style="max-width: 195px;">
+                                {% for sc, sl in de_states %}
+                                <option value="{{ sc }}" {% if sc == default_holiday_state %}selected{% endif %}>{{ sl }}</option>
+                                {% endfor %}
+                            </select>
                         </div>
                     </div>
                     <div class="col-12 cal-rec-regular d-none">

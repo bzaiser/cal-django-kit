@@ -1094,6 +1094,7 @@ def offering_list_view(request):
                 obj.preview_url = reverse("site_kit:offering_preview", args=[obj.id])
             except Exception:
                 obj.preview_url = ""
+    from .holidays import DE_STATES
     from .services import check_course_consistency
     consistency_count = check_course_consistency()["total_issues"]
     categories = CalendarCategory.objects.filter(Q(user=request.user) | Q(is_shared=True)).distinct()
@@ -1105,6 +1106,8 @@ def offering_list_view(request):
         "location_options": _get_domain_location_options(),
         "contract_options": get_contract_options(),
         "honorarium_mode_choices": HONORARIUM_MODE_CHOICES,
+        "de_states": DE_STATES,
+        "default_holiday_state": "DE-BW",
         "cal_labels": cal_labels,
         "cal_active_tab": "offerings",
         "consistency_issues_count": consistency_count,
@@ -1429,20 +1432,39 @@ def offering_create_event_view(request, pk):
             until_date = base_d + timedelta(days=366 * (cnt - 1) * interval)
 
     custom_dates = []
-    if rule == "custom":
+    skip_holidays = bool(request.POST.get("skip_holidays"))
+    holiday_state = (request.POST.get("holiday_state") or "DE-BW").strip().upper()
+    if rule == "weekly" and skip_holidays and repeat_raw.isdigit() and int(repeat_raw) >= 1:
+        from .holidays import generate_series_dates_excluding_holidays
+        wds_int = [int(x) for x in wd_list if x.isdigit()]
+        gen_dates = generate_series_dates_excluding_holidays(
+            timezone.localtime(start_dt).date(),
+            wds_int,
+            int(repeat_raw),
+            state_code=holiday_state,
+            interval=interval,
+        )
+        if gen_dates:
+            st_hm = timezone.localtime(start_dt).strftime("%H:%M")
+            en_hm = timezone.localtime(end_dt).strftime("%H:%M")
+            custom_dates = [{"date": d.strftime("%Y-%m-%d"), "start": st_hm, "end": en_hm} for d in gen_dates]
+            rule = "custom"
+            until_date = None
+            weekdays_str = ""
+    elif rule == "custom":
         custom_dates = _parse_custom_dates_from_post(
             request,
             start_dt,
             end_dt,
             include_start=bool((request.POST.get("start_date") or "").strip()),
         )
-        if custom_dates:
-            f_start = _parse_dt(f"{custom_dates[0]['date']}T{custom_dates[0]['start']}")
-            f_end = _parse_dt(f"{custom_dates[0]['date']}T{custom_dates[0]['end']}")
-            if f_start:
-                start_dt = f_start
-            if f_end and f_end > start_dt:
-                end_dt = f_end
+    if custom_dates:
+        f_start = _parse_dt(f"{custom_dates[0]['date']}T{custom_dates[0]['start']}")
+        f_end = _parse_dt(f"{custom_dates[0]['date']}T{custom_dates[0]['end']}")
+        if f_start:
+            start_dt = f_start
+        if f_end and f_end > start_dt:
+            end_dt = f_end
 
     ev = CalendarEvent.objects.create(
         user=request.user,
