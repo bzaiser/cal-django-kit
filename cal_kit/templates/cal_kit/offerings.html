@@ -98,9 +98,17 @@
                         {% if o.sorted_events %}
                         <div class="d-flex flex-wrap gap-1 mt-2">
                             {% for ev in o.sorted_events %}
-                            <a href="{% url 'cal_kit:event_billing' ev.id %}" class="badge rounded-pill text-decoration-none {% if ev.is_public %}bg-primary-subtle text-primary-emphasis border border-primary-subtle{% else %}bg-body-secondary text-body border{% endif %}" title="{% if ev.is_public %}Öffentlicher Termin{% else %}Intern / Entwurf{% endif %} — Klicken für Termin &amp; Abrechnung">
-                                <i class="bi bi-calendar-event me-1"></i>{% if ev.custom_dates_summary %}{{ ev.custom_dates_summary }}{% else %}{{ ev.start_at|date:"d.m.Y H:i" }}{% endif %}{% if ev.location %} · {{ ev.location|truncatechars:18 }}{% endif %}{% if not ev.is_public %} <span class="opacity-75">(Entwurf)</span>{% endif %}
-                            </a>
+                            <span class="d-inline-flex align-items-center badge rounded-pill p-0 {% if ev.is_public %}bg-primary-subtle text-primary-emphasis border border-primary-subtle{% else %}bg-body-secondary text-body border{% endif %}">
+                                <a href="{% url 'cal_kit:event_billing' ev.id %}" class="text-decoration-none text-reset px-2 py-1" title="{% if ev.is_public %}Öffentlicher Termin{% else %}Intern / Entwurf{% endif %} — Klicken für Termin &amp; Abrechnung">
+                                    <i class="bi bi-calendar-event me-1"></i>{% if ev.custom_dates_summary %}{{ ev.custom_dates_summary }}{% else %}{{ ev.start_at|date:"d.m.Y H:i" }}{% endif %}{% if ev.location %} · {{ ev.location|truncatechars:18 }}{% endif %}{% if not ev.is_public %} <span class="opacity-75">(Entwurf)</span>{% endif %}
+                                </a>
+                                <form method="post" action="{% url 'cal_kit:delete_event' ev.id %}" class="d-inline m-0" onsubmit="return confirm('Termin „{{ ev.title|escapejs }}“ ({{ ev.start_at|date:'d.m.Y' }}) wirklich komplett löschen?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="scope" value="all">
+                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    <button type="submit" class="btn btn-link btn-sm text-danger p-0 pe-2 lh-1" title="Termin komplett löschen" aria-label="Termin löschen"><i class="bi bi-x-lg" style="font-size: 0.7rem;"></i></button>
+                                </form>
+                            </span>
                             {% endfor %}
                         </div>
                         {% endif %}
@@ -175,16 +183,22 @@
                         <input type="text" name="location" class="form-control form-control-sm" value="{{ o.default_location }}">
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label small fw-semibold mb-1">Wiederholung</label>
+                        <label class="form-label small fw-semibold mb-1">Kurs-Art / Wiederholung</label>
                         <select name="recurrence_rule" class="form-select form-select-sm cal-rec-select">
-                            <option value="none">Einmalig</option>
-                            <option value="weekly">Wöchentlich</option>
-                            <option value="daily">Täglich</option>
-                            <option value="monthly">Monatlich</option>
-                            <option value="custom">Freie Einzeltermine (nicht aufeinanderfolgend)</option>
+                            <option value="none">Einmalig (1 Tag)</option>
+                            <option value="multiday">Mehrtägiger Kurs (z. B. 2 Tage Sa+So — 1 Anmeldung)</option>
+                            <option value="custom">Freie Einzeltermine (nicht aufeinanderfolgend — 1 Anmeldung)</option>
+                            <option value="weekly">Wöchentlich (Serienkurs)</option>
+                            <option value="daily">Täglich (Serie)</option>
+                            <option value="monthly">Monatlich (Serie)</option>
                         </select>
                     </div>
-                    <div class="col-md-6 cal-rec-regular">
+                    <div class="col-md-6 cal-rec-multiday d-none">
+                        <label class="form-label small fw-semibold mb-1">Anzahl aufeinanderfolgende Tage</label>
+                        <input type="number" min="2" max="30" name="multiday_days" class="form-control form-control-sm" value="2">
+                        <div class="form-text mt-0" style="font-size: 0.72rem;">Erzeugt 1 gemeinsames Kurs-Angebot vom Startdatum an (z. B. 2 = Sa + So).</div>
+                    </div>
+                    <div class="col-md-6 cal-rec-regular d-none">
                         <label class="form-label small fw-semibold mb-1">Anzahl Termine (z. B. 13)</label>
                         <input type="number" min="1" max="104" name="repeat_count" class="form-control form-control-sm" placeholder="z. B. 13">
                     </div>
@@ -194,7 +208,7 @@
                         <div class="cal-custom-dates-list d-flex flex-column gap-1 mb-1"></div>
                         <button type="button" class="btn btn-xs btn-sm btn-outline-primary rounded-pill cal-add-custom-date">+ Weiteren Kurstag hinzufügen</button>
                     </div>
-                    <div class="col-12 cal-rec-regular">
+                    <div class="col-12 cal-rec-weekly d-none">
                         <label class="form-label small fw-semibold mb-1">Wochentage (bei wöchentlich)</label>
                         <div class="d-flex flex-wrap gap-2 small">
                             <label class="form-check-label"><input type="checkbox" name="recurrence_weekdays" value="0" class="form-check-input"> Mo</label>
@@ -206,7 +220,7 @@
                             <label class="form-check-label"><input type="checkbox" name="recurrence_weekdays" value="6" class="form-check-input"> So</label>
                         </div>
                     </div>
-                    <div class="col-12">
+                    <div class="col-12 cal-rec-regular d-none">
                         <label class="form-label small fw-semibold mb-1">oder Enddatum (alternativ zur Anzahl)</label>
                         <input type="date" name="recurrence_until" class="form-control form-control-sm">
                     </div>
@@ -278,15 +292,21 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.cal-rec-select').forEach(function (sel) {
         var modal = sel.closest('.modal-body');
         function toggleRec() {
-            var isCustom = sel.value === 'custom';
+            var v = sel.value;
+            var isCustom = v === 'custom';
+            var isMultiday = v === 'multiday';
+            var isSeries = v === 'weekly' || v === 'daily' || v === 'monthly';
             modal.querySelectorAll('.cal-rec-custom').forEach(function (el) { el.classList.toggle('d-none', !isCustom); });
-            modal.querySelectorAll('.cal-rec-regular').forEach(function (el) { el.classList.toggle('d-none', isCustom); });
+            modal.querySelectorAll('.cal-rec-multiday').forEach(function (el) { el.classList.toggle('d-none', !isMultiday); });
+            modal.querySelectorAll('.cal-rec-regular').forEach(function (el) { el.classList.toggle('d-none', !isSeries); });
+            modal.querySelectorAll('.cal-rec-weekly').forEach(function (el) { el.classList.toggle('d-none', v !== 'weekly'); });
             if (isCustom) {
                 var list = modal.querySelector('.cal-custom-dates-list');
                 if (list && !list.children.length) addDateRow(modal, false);
             }
         }
         sel.addEventListener('change', toggleRec);
+        toggleRec();
     });
     function addDateRow(modal, syncFirst) {
         var list = modal.querySelector('.cal-custom-dates-list');

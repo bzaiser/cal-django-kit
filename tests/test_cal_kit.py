@@ -831,6 +831,38 @@ class CalKitTests(TestCase):
         self.assertContains(list_resp, "2 Kurstage: 14.03. · 15.03.")
         self.assertContains(list_resp, f"/calendar/events/{ev.id}/billing/")
 
+    def test_offering_multiday_mode_and_staff_delete_with_next_redirect(self):
+        from django.contrib.auth import get_user_model
+        from cal_kit.models import CalendarEvent, OfferingTemplate
+
+        User = get_user_model()
+        other_staff = User.objects.create_user(username="board2", password="pw", is_staff=True)
+        tpl = OfferingTemplate.objects.create(user=self.user, title="Wochenendkurs", is_active=True)
+
+        r = self.client.post(f"/calendar/offerings/{tpl.id}/create-event/", {
+            "start_date": "2026-04-14",
+            "start_time": "10:00",
+            "end_time": "16:00",
+            "recurrence_rule": "multiday",
+            "multiday_days": "2",
+        })
+        self.assertEqual(r.status_code, 302)
+        ev = CalendarEvent.objects.get(offering_template=tpl)
+        self.assertEqual(ev.recurrence_rule, "daily")
+        self.assertEqual(ev.recurrence_until.strftime("%Y-%m-%d"), "2026-04-15")
+
+        list_resp = self.client.get("/calendar/offerings/?reset=1", follow=True)
+        self.assertContains(list_resp, "2 Tage: 14.04. – 15.04.2026")
+
+        # Another staff user can delete it and redirect cleanly back to offerings
+        self.client.force_login(other_staff)
+        del_resp = self.client.post(f"/calendar/delete/{ev.id}/", {
+            "scope": "all",
+            "next": "/calendar/offerings/",
+        })
+        self.assertRedirects(del_resp, "/calendar/offerings/", fetch_redirect_response=False)
+        self.assertFalse(CalendarEvent.objects.filter(pk=ev.id).exists())
+
 
 if __name__ == "__main__":
     from django.test.runner import DiscoverRunner

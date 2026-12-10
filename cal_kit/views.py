@@ -713,7 +713,9 @@ def delete_event_view(request, pk):
         return JsonResponse({"status": "error", "message": "Keine Schreibberechtigung im Kalender."}, status=403)
     real_pk = pk.split("_")[0] if "_" in str(pk) else pk
     is_occurrence = "_" in str(pk)
-    ev = get_object_or_404(CalendarEvent, pk=real_pk, user=request.user)
+    ev = get_object_or_404(CalendarEvent, pk=real_pk)
+    if ev.user_id != request.user.id and not (_has_shared_editor_access(request.user) or getattr(request.user, "is_staff", False)):
+        return JsonResponse({"status": "error", "message": "Keine Löschberechtigung für diesen Termin."}, status=403)
 
     scope = request.POST.get("scope", "all")  # "this" or "all"
 
@@ -734,6 +736,9 @@ def delete_event_view(request, pk):
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return JsonResponse({"status": "ok"})
     messages.success(request, _("Termin gelöscht."))
+    next_url = (request.POST.get("next") or "").strip()
+    if next_url and next_url.startswith("/"):
+        return redirect(next_url)
     return redirect("cal_kit:calendar")
 
 
@@ -1041,6 +1046,14 @@ def offering_list_view(request):
                 if len(day_parts) > 1:
                     preview = " · ".join(day_parts[:4]) + (" …" if len(day_parts) > 4 else "")
                     ev.custom_dates_summary = f"{len(day_parts)} Kurstage: {preview}"
+            elif ev.recurrence_rule == "daily" and ev.recurrence_until:
+                s_d = timezone.localtime(ev.start_at).date()
+                days_cnt = (ev.recurrence_until - s_d).days + 1
+                if days_cnt >= 2:
+                    ev.custom_dates_summary = f"{days_cnt} Tage: {s_d:%d.%m.} – {ev.recurrence_until:%d.%m.%Y}"
+            elif ev.recurrence_rule in ("weekly", "monthly") and ev.recurrence_until:
+                s_d = timezone.localtime(ev.start_at).date()
+                ev.custom_dates_summary = f"Serie: {s_d:%d.%m.} – {ev.recurrence_until:%d.%m.%Y}"
         obj.sorted_events = evs
         raw_d = (obj.description or "").strip()
         if raw_d:
@@ -1340,6 +1353,9 @@ def offering_create_event_view(request, pk):
         loc = tpl.default_location[:140]
 
     rule = (request.POST.get("recurrence_rule") or "none").strip()
+    is_multiday_mode = rule == "multiday"
+    if is_multiday_mode:
+        rule = "daily"
     if rule not in dict(RECURRENCE_CHOICES):
         rule = "none"
     try:
@@ -1358,7 +1374,11 @@ def offering_create_event_view(request, pk):
     until_date = None
     until_raw = (request.POST.get("recurrence_until") or "").strip()
     repeat_raw = (request.POST.get("repeat_count") or "").strip()
-    if until_raw:
+    multiday_raw = (request.POST.get("multiday_days") or "").strip()
+    if is_multiday_mode:
+        cnt = max(2, min(30, int(multiday_raw))) if multiday_raw.isdigit() else 2
+        until_date = timezone.localtime(start_dt).date() + timedelta(days=cnt - 1)
+    elif until_raw:
         try:
             until_date = datetime.fromisoformat(until_raw).date()
         except Exception:
