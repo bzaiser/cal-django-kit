@@ -863,6 +863,70 @@ class CalKitTests(TestCase):
         self.assertRedirects(del_resp, "/calendar/offerings/", fetch_redirect_response=False)
         self.assertFalse(CalendarEvent.objects.filter(pk=ev.id).exists())
 
+    def test_delete_last_occurrence_auto_cleans_parent_event_and_consistency_check(self):
+        from datetime import date, datetime
+        from django.utils import timezone
+        from cal_kit.models import CalendarEvent, CalendarEventException, OfferingTemplate
+        from cal_kit.services import check_course_consistency
+
+        tpl = OfferingTemplate.objects.create(user=self.user, title="Geisterkurs", show_in_program=True, is_active=True)
+        d1 = timezone.make_aware(datetime(2026, 5, 10, 10, 0))
+        ev = CalendarEvent.objects.create(
+            user=self.user,
+            offering_template=tpl,
+            title="Geisterkurs",
+            start_at=d1,
+            end_at=timezone.make_aware(datetime(2026, 5, 10, 17, 0)),
+            recurrence_rule="daily",
+            recurrence_until=date(2026, 5, 11),
+            is_public=True,
+            allow_registration=True,
+        )
+        # Cancel day 1 -> parent still exists (day 2 remains)
+        self.client.post(f"/calendar/delete/{ev.id}_202605101000/", {"scope": "this"})
+        self.assertTrue(CalendarEvent.objects.filter(pk=ev.id).exists())
+        # Cancel day 2 -> 0 active occurrences remain -> parent auto-deleted!
+        self.client.post(f"/calendar/delete/{ev.id}_202605111000/", {"scope": "this"})
+        self.assertFalse(CalendarEvent.objects.filter(pk=ev.id).exists())
+
+        # Create a ghost event directly + an unlinked matching event
+        ghost = CalendarEvent.objects.create(
+            user=self.user,
+            offering_template=tpl,
+            title="Geisterkurs",
+            start_at=d1,
+            end_at=timezone.make_aware(datetime(2026, 5, 10, 17, 0)),
+            recurrence_rule="none",
+        )
+        CalendarEventException.objects.create(event=ghost, original_start=d1, cancelled=True)
+
+        tpl2 = OfferingTemplate.objects.create(user=self.user, title="Aquarellkurs", show_in_program=True, is_active=True)
+        unlinked = CalendarEvent.objects.create(
+            user=self.user,
+            offering_template=None,
+            title="Aquarellkurs",
+            start_at=d1,
+            end_at=timezone.make_aware(datetime(2026, 5, 10, 17, 0)),
+            is_public=False,
+            allow_registration=False,
+        )
+
+        rep = check_course_consistency()
+        self.assertEqual([e.id for e in rep["ghost_events"]], [ghost.id])
+        self.assertEqual([x["event"].id for x in rep["unlinked_matching_events"]], [unlinked.id])
+
+        # Fix all via view
+        r_get = self.client.get("/calendar/consistency/")
+        self.assertEqual(r_get.status_code, 200)
+        self.assertContains(r_get, "Geisterkurs")
+        self.assertContains(r_get, "Aquarellkurs")
+
+        r_fix = self.client.post("/calendar/consistency/", {"fix_type": "all"})
+        self.assertEqual(r_fix.status_code, 302)
+        self.assertFalse(CalendarEvent.objects.filter(pk=ghost.id).exists())
+        unlinked.refresh_from_db()
+        self.assertEqual(unlinked.offering_template_id, tpl2.id)
+
 
 if __name__ == "__main__":
     from django.test.runner import DiscoverRunner

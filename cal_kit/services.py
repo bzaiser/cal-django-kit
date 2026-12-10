@@ -446,3 +446,131 @@ def get_program_billing_summary(program) -> dict:
         "budget_pct": budget_pct,
         "budget_status": "danger" if (budget > 0 and total_costs > budget) else ("warning" if budget_pct >= 80 else "ok"),
     }
+
+
+def _event_active_occurrences_count(ev) -> int:
+    """Count remaining non-cancelled occurrences of a CalendarEvent."""
+    from datetime import timedelta
+    if not ev.is_recurring:
+        return 0 if ev.exceptions.filter(cancelled=True).exists() else 1
+    win_s = ev.start_at - timedelta(days=1)
+    win_e = ev.start_at + timedelta(days=730)
+    if ev.recurrence_until:
+        from datetime import datetime as _dt
+        u_dt = _dt.combine(ev.recurrence_until, _dt.max.time())
+        if ev.start_at.tzinfo:
+            u_dt = u_dt.replace(tzinfo=ev.start_at.tzinfo)
+        if u_dt + timedelta(days=1) > win_e:
+            win_e = u_dt + timedelta(days=1)
+    return sum(1 for _ in ev.get_occurrences(win_s, win_e))
+
+
+def check_course_consistency() -> dict:
+    """Bidirectional consistency check between OfferingTemplate and CalendarEvent."""
+    from .models import CalendarEvent, OfferingTemplate
+
+    ghost_events = []
+    hidden_or_closed_events = []
+    unscheduled_offerings = []
+    unlinked_matching_events = []
+    unlinked_reg_events = []
+
+    offerings = list(
+        OfferingTemplate.objects.filter(is_active=True)
+        .select_related("program", "category")
+        .prefetch_related("events__exceptions")
+        .order_by("position", "title")
+    )
+    tpl_by_title = {}
+    for tpl in offerings:
+        key = (tpl.title or "").strip().lower()
+        if key and key not in tpl_by_title:
+            tpl_by_title[key] = tpl
+        evs = list(tpl.events.all())
+        if tpl.show_in_program and not evs:
+            unscheduled_offerings.append(tpl)
+        for ev in evs:
+            occ_cnt = _event_active_occurrences_count(ev)
+            if occ_cnt == 0:
+                ghost_events.append(ev)
+            elif tpl.show_in_program and (not ev.is_public or not ev.allow_registration):
+                hidden_or_closed_events.append(ev)
+
+    orphan_evs = (
+        CalendarEvent.objects.filter(offering_template__isnull=True)
+        .prefetch_related("exceptions")
+        .order_by("start_at", "id")
+    )
+    for ev in orphan_evs:
+        if _event_active_occurrences_count(ev) == 0:
+            continue
+        t_key = (ev.title or "").strip().lower()
+        matched_tpl = tpl_by_title.get(t_key)
+        if matched_tpl:
+            unlinked_matching_events.append({"event": ev, "template": matched_tpl})
+        elif ev.allow_registration:
+            unlinked_reg_events.append(ev)
+
+    fixable_count = len(ghost_events) + len(hidden_or_closed_events) + len(unlinked_matching_events)
+    total_issues = fixable_count + len(unscheduled_offerings) + len(unlinked_reg_events)
+    return {
+        "ghost_events": ghost_events,
+        "hidden_or_closed_events": hidden_or_closed_events,
+        "unscheduled_offerings": unscheduled_offerings,
+        "unlinked_matching_events": unlinked_matching_events,
+        "unlinked_reg_events": unlinked_reg_events,
+        "fixable_count": fixable_count,
+        "total_issues": total_issues,
+    }
+
+
+def fix_course_consistency(fix_type: str = "all", target_id: int | None = None, template_id: int | None = None) -> dict:
+    """Repair detected consistency gaps between OfferingTemplate and CalendarEvent."""
+    from .models import CalendarEvent, OfferingTemplate
+
+    deleted_ghosts = 0
+    published_events = 0
+    linked_events = 0
+
+    if fix_type in ("all", "ghost"):
+        report = check_course_consistency()
+        for ev in report["ghost_events"]:
+            if target_id and ev.id != target_id:
+                continue
+            ev.delete()
+            deleted_ghosts += 1
+
+    if fix_type in ("all", "visibility"):
+        report = check_course_consistency()
+        for ev in report["hidden_or_closed_events"]:
+            if target_id and ev.id != target_id:
+                continue
+            ev.is_public = True
+            ev.allow_registration = True
+            ev.save(update_fields=["is_public", "allow_registration"])
+            published_events += 1
+
+    if fix_type in ("all", "link"):
+        if fix_type == "link" and target_id and template_id:
+            ev = CalendarEvent.objects.filter(pk=target_id, offering_template__isnull=True).first()
+            tpl = OfferingTemplate.objects.filter(pk=template_id).first()
+            if ev and tpl:
+                ev.offering_template = tpl
+                ev.save(update_fields=["offering_template"])
+                linked_events += 1
+        else:
+            report = check_course_consistency()
+            for item in report["unlinked_matching_events"]:
+                ev = item["event"]
+                tpl = item["template"]
+                if target_id and ev.id != target_id:
+                    continue
+                ev.offering_template = tpl
+                ev.save(update_fields=["offering_template"])
+                linked_events += 1
+
+    return {
+        "deleted_ghosts": deleted_ghosts,
+        "published_events": published_events,
+        "linked_events": linked_events,
+    }

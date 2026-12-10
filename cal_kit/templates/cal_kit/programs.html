@@ -12,14 +12,20 @@
         <h3 class="fw-bold mb-0"><i class="bi bi-journals me-2 text-primary"></i>Programme verwalten</h3>
         <div class="text-muted small">Programme anlegen, kopieren, als Entwurf oder Vorschau vorbereiten, freigeben und archivieren</div>
     </div>
-    {% if has_site_kit %}
-    {% url 'site_kit:manage' as site_manage_url %}
-    {% if site_manage_url %}
-    <a href="{{ site_manage_url }}?tab=programs" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
-        <i class="bi bi-globe2 me-1"></i>Web-Übersicht &amp; Layout
-    </a>
-    {% endif %}
-    {% endif %}
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'cal_kit:course_consistency' %}" class="btn btn-sm {% if consistency_issues_count %}btn-outline-warning text-dark{% else %}btn-outline-secondary{% endif %} rounded-pill px-3">
+            <i class="bi bi-diagram-3 me-1"></i>Verknüpfungs-Check
+            {% if consistency_issues_count %}<span class="badge text-bg-warning ms-1">{{ consistency_issues_count }}</span>{% endif %}
+        </a>
+        {% if has_site_kit %}
+        {% url 'site_kit:manage' as site_manage_url %}
+        {% if site_manage_url %}
+        <a href="{{ site_manage_url }}?tab=programs" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+            <i class="bi bi-globe2 me-1"></i>Web-Übersicht &amp; Layout
+        </a>
+        {% endif %}
+        {% endif %}
+    </div>
 </div>
 
 <div class="card shadow-sm border-0 mb-4">

@@ -469,6 +469,16 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
+                <div id="calCourseContextBanner" class="alert alert-info py-2 px-3 mb-3 d-none d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                    <div>
+                        <i class="bi bi-link-45deg me-1"></i><strong id="calCourseCtxTitle">Kombinierter Kurs</strong>
+                        <span id="calCourseCtxMeta" class="ms-1 text-muted"></span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                        <a href="#" id="calCourseCtxBilling" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2"><i class="bi bi-receipt me-1"></i>Kurstage &amp; Abrechnung</a>
+                        <a href="#" id="calCourseCtxOffering" {% if can_access_offerings %}data-base-url="{% url 'cal_kit:offering_list' %}"{% endif %} class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 d-none"><i class="bi bi-collection me-1"></i>Zur Kursvorlage</a>
+                    </div>
+                </div>
                 <div class="row g-3">
                     <div class="col-12 col-lg-6 d-flex flex-column gap-2">
                         <div>
@@ -740,6 +750,16 @@
                     <button type="submit" class="btn btn-sm btn-primary rounded-pill px-4 fw-bold">
                         {% trans "Speichern" %}
                     </button>
+                </div>
+            </div>
+            <div id="calDeleteChoiceBox" class="alert alert-warning rounded-0 border-0 border-top mb-0 d-none py-2 px-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                    <div><i class="bi bi-exclamation-triangle-fill me-1"></i><strong>Kombinierter Termin / Serie löschen:</strong> Möchten Sie nur diesen einen Tag ausblenden oder den gesamten Kurs (alle Tage) löschen?</div>
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" id="calDelThisBtn" class="btn btn-sm btn-outline-warning text-dark rounded-pill px-3">Nur diesen Tag ausblenden</button>
+                        <button type="button" id="calDelAllBtn" class="btn btn-sm btn-danger rounded-pill px-3">Ganzen Kurs / alle Tage löschen</button>
+                        <button type="button" id="calDelCancelBtn" class="btn btn-sm btn-outline-secondary rounded-pill px-2">Abbrechen</button>
+                    </div>
                 </div>
             </div>
         </form>
@@ -1056,9 +1076,40 @@ document.addEventListener('DOMContentLoaded', function () {
         // Store occurrence id for scope decisions
         formEl.dataset.occId = opts.occ_id || '';
         formEl.dataset.isRecurring = opts.is_recurring ? '1' : '';
+        var delChoiceBox = document.getElementById('calDeleteChoiceBox');
+        if (delChoiceBox) delChoiceBox.classList.add('d-none');
+        var ctxBanner = document.getElementById('calCourseContextBanner');
+        if (ctxBanner) {
+            var showCtx = !!(opts.pk && (opts.offering_template_id || opts.is_recurring));
+            ctxBanner.classList.toggle('d-none', !showCtx);
+            if (showCtx) {
+                var ctxTitle = document.getElementById('calCourseCtxTitle');
+                var ctxMeta = document.getElementById('calCourseCtxMeta');
+                var ctxBill = document.getElementById('calCourseCtxBilling');
+                var ctxOff = document.getElementById('calCourseCtxOffering');
+                var tplTitle = opts.offering_template_title || opts.title || 'Termin';
+                if (ctxTitle) ctxTitle.textContent = (opts.offering_template_id ? 'Kurs-Angebot: ' : 'Kombinierter Termin / Serie: ') + tplTitle;
+                var metaParts = [];
+                if (opts.course_summary) metaParts.push(opts.course_summary);
+                if (opts.allow_registration) {
+                    metaParts.push('1 gemeinsame Anmeldung (' + (opts.registration_count || 0) + (opts.max_participants ? '/' + opts.max_participants : '') + ' TN)');
+                }
+                if (ctxMeta) ctxMeta.textContent = metaParts.length ? '· ' + metaParts.join(' · ') : '';
+                if (ctxBill) ctxBill.href = '/calendar/events/' + opts.pk + '/billing/';
+                if (ctxOff) {
+                    var offBase = ctxOff.getAttribute('data-base-url') || '';
+                    if (opts.offering_template_id && offBase) {
+                        ctxOff.href = offBase + '#offering-' + opts.offering_template_id;
+                        ctxOff.classList.remove('d-none');
+                    } else {
+                        ctxOff.classList.add('d-none');
+                    }
+                }
+            }
+        }
         delBtn.classList.toggle('d-none', !opts.pk);
         if (opts.is_recurring) {
-            delBtn.innerHTML = '<i class="bi bi-trash me-1"></i> Termin löschen…';
+            delBtn.innerHTML = '<i class="bi bi-trash me-1"></i> Termin / Kurs löschen…';
         } else {
             delBtn.innerHTML = '<i class="bi bi-trash me-1"></i> Löschen';
         }
@@ -1088,6 +1139,8 @@ document.addEventListener('DOMContentLoaded', function () {
             highlight_label: ext.highlight_label || '',
             allow_registration: !!ext.allow_registration,
             offering_template_id: ext.offering_template_id || '',
+            offering_template_title: ext.offering_template_title || '',
+            course_summary: ext.course_summary || '',
             image_url: ext.image_url || '',
             media_asset_id: ext.media_asset_id || '',
             media_asset_title: ext.media_asset_title || '',
@@ -1645,42 +1698,45 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    var delChoiceBox = document.getElementById('calDeleteChoiceBox');
+    function executeDelete(targetId, scopeVal) {
+        var fd = new FormData();
+        fd.append('scope', scopeVal);
+        fd.append('csrfmiddlewaretoken', csrfToken);
+        fetch('/calendar/delete/' + targetId + '/', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body: fd
+        }).then(function (r) {
+            if (r.ok) {
+                if (delChoiceBox) delChoiceBox.classList.add('d-none');
+                if (typeof bootstrap !== 'undefined') bootstrap.Modal.getInstance(modalEl).hide();
+                calendar.refetchEvents();
+            }
+        });
+    }
+    document.getElementById('calDelThisBtn')?.addEventListener('click', function () {
+        var occId = formEl.dataset.occId || document.getElementById('calEvPk').value;
+        if (occId) executeDelete(occId, 'this');
+    });
+    document.getElementById('calDelAllBtn')?.addEventListener('click', function () {
+        var pk = document.getElementById('calEvPk').value;
+        if (pk) executeDelete(pk, 'all');
+    });
+    document.getElementById('calDelCancelBtn')?.addEventListener('click', function () {
+        if (delChoiceBox) delChoiceBox.classList.add('d-none');
+    });
+
     delBtn.addEventListener('click', function () {
         var pk = document.getElementById('calEvPk').value;
         var occId = formEl.dataset.occId || pk;
         var isRecurring = formEl.dataset.isRecurring === '1';
         if (!pk) return;
 
-        if (isRecurring && occId !== pk) {
-            // Show scope choice
-            if (!confirm('Nur diesen Termin löschen?\n\nOK = Nur dieser Termin\nAbbrechen = Ganze Serie löschen')) {
-                // Cancel whole series
-                occId = pk;
-            }
-            var scope = (occId !== pk) ? 'this' : 'all';
-            var fd = new FormData();
-            fd.append('scope', scope);
-            fd.append('csrfmiddlewaretoken', csrfToken);
-            fetch('/calendar/delete/' + occId + '/', {
-                method: 'POST',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                body: fd
-            }).then(function (r) {
-                if (r.ok) {
-                    if (typeof bootstrap !== 'undefined') bootstrap.Modal.getInstance(modalEl).hide();
-                    calendar.refetchEvents();
-                }
-            });
-        } else {
-            fetch('/calendar/delete/' + pk + '/', {
-                method: 'POST',
-                headers: { 'X-CSRFToken': csrfToken, 'X-Requested-With': 'XMLHttpRequest' }
-            }).then(function (r) {
-                if (r.ok) {
-                    if (typeof bootstrap !== 'undefined') bootstrap.Modal.getInstance(modalEl).hide();
-                    calendar.refetchEvents();
-                }
-            });
+        if (isRecurring && occId !== pk && delChoiceBox) {
+            delChoiceBox.classList.remove('d-none');
+        } else if (confirm('Diesen Termin wirklich löschen?')) {
+            executeDelete(pk, 'all');
         }
     });
 

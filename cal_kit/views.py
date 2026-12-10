@@ -251,6 +251,28 @@ def events_json_view(request):
     is_shared_editor = _has_shared_editor_access(request.user)
     user_inst_refs = _user_instructor_refs(request.user)
 
+    def _event_summary_text(ev) -> str:
+        if ev.recurrence_rule == "custom" and isinstance(ev.custom_dates_json, list) and len(ev.custom_dates_json) > 1:
+            day_parts = []
+            for cd in ev.custom_dates_json:
+                if isinstance(cd, dict) and cd.get("date"):
+                    try:
+                        day_parts.append(datetime.strptime(str(cd["date"])[:10], "%Y-%m-%d").date().strftime("%d.%m."))
+                    except ValueError:
+                        pass
+            if len(day_parts) > 1:
+                preview = " · ".join(day_parts[:4]) + (" …" if len(day_parts) > 4 else "")
+                return f"{len(day_parts)} Kurstage: {preview}"
+        if ev.recurrence_rule == "daily" and ev.recurrence_until:
+            s_d = timezone.localtime(ev.start_at).date()
+            days_cnt = (ev.recurrence_until - s_d).days + 1
+            if days_cnt >= 2:
+                return f"{days_cnt} Tage: {s_d:%d.%m.} – {ev.recurrence_until:%d.%m.%Y}"
+        if ev.recurrence_rule in ("weekly", "monthly") and ev.recurrence_until:
+            s_d = timezone.localtime(ev.start_at).date()
+            return f"Serie: {s_d:%d.%m.} – {ev.recurrence_until:%d.%m.%Y}"
+        return ""
+
     def _add_event(ev, occ_start, occ_end, occ_title, occ_id):
         color = f"var(--theme-state-{ev.color_state}, var(--app-primary, #0d6efd))"
         items.append({
@@ -289,6 +311,8 @@ def events_json_view(request):
                 "category_id": ev.category_id,
                 "category_name": ev.category.name if ev.category else "",
                 "offering_template_id": ev.offering_template_id,
+                "offering_template_title": ev.offering_template.title if ev.offering_template else "",
+                "course_summary": _event_summary_text(ev),
                 "image_url": ev.resolved_image_url,
                 "media_asset_id": str(ev.media_asset_id) if ev.media_asset_id else "",
                 "media_asset_title": ev.media_asset.title if ev.media_asset else "",
@@ -730,6 +754,10 @@ def delete_event_view(request, pk):
             event=ev, original_start=orig_start,
             defaults={"cancelled": True}
         )
+        # Auto-cleanup: if zero active occurrences remain, remove empty parent CalendarEvent
+        from .services import _event_active_occurrences_count
+        if _event_active_occurrences_count(ev) == 0:
+            ev.delete()
     else:
         ev.delete()
 
@@ -1066,6 +1094,8 @@ def offering_list_view(request):
                 obj.preview_url = reverse("site_kit:offering_preview", args=[obj.id])
             except Exception:
                 obj.preview_url = ""
+    from .services import check_course_consistency
+    consistency_count = check_course_consistency()["total_issues"]
     categories = CalendarCategory.objects.filter(Q(user=request.user) | Q(is_shared=True)).distinct()
     return render(request, "cal_kit/offerings.html", {
         "offerings": offerings_list,
@@ -1077,6 +1107,7 @@ def offering_list_view(request):
         "honorarium_mode_choices": HONORARIUM_MODE_CHOICES,
         "cal_labels": cal_labels,
         "cal_active_tab": "offerings",
+        "consistency_issues_count": consistency_count,
         "can_access_offerings": True,
         "can_access_billing": _can_access_billing(request.user),
         "can_manage_offerings": can_manage,
@@ -1670,6 +1701,8 @@ def program_list_view(request):
             archived_programs.append(pr)
         else:
             active_programs.append(pr)
+    from .services import check_course_consistency
+    consistency_count = check_course_consistency()["total_issues"]
     return render(request, "cal_kit/programs.html", {
         "active_programs": active_programs,
         "archived_programs": archived_programs,
@@ -1678,9 +1711,46 @@ def program_list_view(request):
         "has_site_kit": apps.is_installed("site_kit"),
         "cal_labels": cal_labels,
         "cal_active_tab": "programs",
+        "consistency_issues_count": consistency_count,
         "can_access_offerings": _can_access_offerings(request.user),
         "can_access_billing": _can_access_billing(request.user),
         "can_manage_offerings": True,
+    })
+
+
+@login_required
+def course_consistency_view(request):
+    if not _can_access_offerings(request.user):
+        return HttpResponse("Kein Zugriff.", status=403)
+    from .services import check_course_consistency, fix_course_consistency
+
+    if request.method == "POST":
+        fix_type = (request.POST.get("fix_type") or "all").strip()
+        raw_tid = (request.POST.get("target_id") or "").strip()
+        raw_tpl_id = (request.POST.get("template_id") or "").strip()
+        tid = int(raw_tid) if raw_tid.isdigit() else None
+        tpl_id = int(raw_tpl_id) if raw_tpl_id.isdigit() else None
+        res = fix_course_consistency(fix_type=fix_type, target_id=tid, template_id=tpl_id)
+        parts = []
+        if res["deleted_ghosts"]:
+            parts.append(f"{res['deleted_ghosts']} Geister-Termin(e) bereinigt")
+        if res["linked_events"]:
+            parts.append(f"{res['linked_events']} Termin(e) verknüpft")
+        if res["published_events"]:
+            parts.append(f"{res['published_events']} Termin(e) freigeschaltet")
+        if parts:
+            messages.success(request, "Verknüpfungs-Check: " + ", ".join(parts) + ".")
+        else:
+            messages.info(request, "Keine automatisch behebbaren Lücken gefunden.")
+        return redirect("cal_kit:course_consistency")
+
+    report = check_course_consistency()
+    return render(request, "cal_kit/consistency.html", {
+        "report": report,
+        "cal_labels": get_cal_profile_labels(),
+        "cal_active_tab": "offerings",
+        "can_access_offerings": True,
+        "can_access_billing": _can_access_billing(request.user),
     })
 
 

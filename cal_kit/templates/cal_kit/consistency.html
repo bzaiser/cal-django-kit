@@ -1,0 +1,134 @@
+{% extends "design_studio/layouts/base.html" %}
+{% load i18n %}
+
+{% block title %}Verknüpfungs-Check: Vorlagen &amp; Termine{% endblock %}
+
+{% block content %}
+{% include "cal_kit/includes/_cal_tabs.html" %}
+<div class="ds-tab-panel">
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h3 class="fw-bold mb-0"><i class="bi bi-diagram-3 me-2 text-primary"></i>Verknüpfungs-Check (Vorlagen ↔ Kalender)</h3>
+        <div class="text-muted small">Prüft in beide Richtungen, ob Kursvorlagen und Kalendereinträge sauber zusammenpassen</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'cal_kit:offering_list' %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">← Zu den {{ cal_labels.offerings_tab|default:"Kursvorlagen" }}</a>
+        {% if report.fixable_count > 0 %}
+        <form method="post" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="fix_type" value="all">
+            <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3"><i class="bi bi-magic me-1"></i>Alle {{ report.fixable_count }} behebbaren Lücken reparieren</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+{% if report.total_issues == 0 %}
+<div class="alert alert-success d-flex align-items-center gap-2">
+    <i class="bi bi-check-circle-fill fs-5"></i>
+    <div><strong>Alles synchron!</strong> Keine leeren Geister-Termine, keine unverknüpften Kurs-Termine und alle veröffentlichten Kurse haben aktive Termine.</div>
+</div>
+{% else %}
+
+<div class="row g-3">
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-bold"><i class="bi bi-arrow-right-circle text-primary me-1"></i>Richtung 1: Vorlagen → Termine</div>
+            <div class="card-body d-flex flex-column gap-3">
+                <div>
+                    <div class="small fw-bold mb-1">Leere Geister-Termine (0 aktive Tage im Kalender) <span class="badge bg-body-secondary text-body border">{{ report.ghost_events|length }}</span></div>
+                    {% for ev in report.ghost_events %}
+                    <div class="d-flex justify-content-between align-items-center gap-2 border rounded p-2 mb-1 small">
+                        <div><strong>{{ ev.title }}</strong> <span class="text-muted">({{ ev.start_at|date:"d.m.Y" }})</span></div>
+                        <form method="post" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="fix_type" value="ghost">
+                            <input type="hidden" name="target_id" value="{{ ev.id }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill py-0 px-2">Bereinigen</button>
+                        </form>
+                    </div>
+                    {% empty %}
+                    <div class="small text-muted">Keine leeren Geister-Termine gefunden.</div>
+                    {% endfor %}
+                </div>
+
+                <div>
+                    <div class="small fw-bold mb-1">Versteckte / nicht buchbare Termine auf veröffentlichten Vorlagen <span class="badge bg-body-secondary text-body border">{{ report.hidden_or_closed_events|length }}</span></div>
+                    {% for ev in report.hidden_or_closed_events %}
+                    <div class="d-flex justify-content-between align-items-center gap-2 border rounded p-2 mb-1 small">
+                        <div>
+                            <strong>{{ ev.title }}</strong> ({{ ev.start_at|date:"d.m.Y" }})
+                            <span class="text-muted">· {% if not ev.is_public %}Entwurf{% endif %}{% if not ev.is_public and not ev.allow_registration %}, {% endif %}{% if not ev.allow_registration %}Anmeldung aus{% endif %}</span>
+                        </div>
+                        <form method="post" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="fix_type" value="visibility">
+                            <input type="hidden" name="target_id" value="{{ ev.id }}">
+                            <button type="submit" class="btn btn-sm btn-outline-success rounded-pill py-0 px-2">Freischalten</button>
+                        </form>
+                    </div>
+                    {% empty %}
+                    <div class="small text-muted">Alle Termine veröffentlichter Vorlagen sind öffentlich &amp; buchbar.</div>
+                    {% endfor %}
+                </div>
+
+                <div>
+                    <div class="small fw-bold mb-1">Vorlagen „Im Programm“ ohne Termin <span class="badge bg-body-secondary text-body border">{{ report.unscheduled_offerings|length }}</span></div>
+                    {% for tpl in report.unscheduled_offerings %}
+                    <div class="d-flex justify-content-between align-items-center gap-2 border rounded p-2 mb-1 small">
+                        <div><strong>{{ tpl.title }}</strong></div>
+                        <a href="{% url 'cal_kit:offering_list' %}?reset=1#offering-{{ tpl.id }}" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2">Termin anlegen</a>
+                    </div>
+                    {% empty %}
+                    <div class="small text-muted">Alle veröffentlichten Vorlagen haben mindestens einen Termin.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-bold"><i class="bi bi-arrow-left-circle text-info me-1"></i>Richtung 2: Termine → Vorlagen</div>
+            <div class="card-body d-flex flex-column gap-3">
+                <div>
+                    <div class="small fw-bold mb-1">Kalender-Termine ohne Vorlage (mit passendem Titel!) <span class="badge bg-body-secondary text-body border">{{ report.unlinked_matching_events|length }}</span></div>
+                    {% for item in report.unlinked_matching_events %}
+                    <div class="d-flex justify-content-between align-items-center gap-2 border rounded p-2 mb-1 small">
+                        <div>
+                            <strong>{{ item.event.title }}</strong> ({{ item.event.start_at|date:"d.m.Y H:i" }})
+                            <div class="text-muted">Passende Vorlage: {{ item.template.title }}</div>
+                        </div>
+                        <form method="post" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="fix_type" value="link">
+                            <input type="hidden" name="target_id" value="{{ item.event.id }}">
+                            <input type="hidden" name="template_id" value="{{ item.template.id }}">
+                            <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2">Verknüpfen</button>
+                        </form>
+                    </div>
+                    {% empty %}
+                    <div class="small text-muted">Keine unverknüpften Kalender-Termine mit passendem Vorlagentitel.</div>
+                    {% endfor %}
+                </div>
+
+                <div>
+                    <div class="small fw-bold mb-1">Buchbare Kalender-Termine ohne Vorlage <span class="badge bg-body-secondary text-body border">{{ report.unlinked_reg_events|length }}</span></div>
+                    {% for ev in report.unlinked_reg_events %}
+                    <div class="d-flex justify-content-between align-items-center gap-2 border rounded p-2 mb-1 small">
+                        <div><strong>{{ ev.title }}</strong> ({{ ev.start_at|date:"d.m.Y H:i" }})</div>
+                        <a href="{% url 'cal_kit:calendar' %}?date={{ ev.start_at|date:'Y-m-d' }}&event={{ ev.id }}" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2">Im Kalender prüfen</a>
+                    </div>
+                    {% empty %}
+                    <div class="small text-muted">Keine weiteren buchbaren Termine ohne Vorlage.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+</div>
+{% endblock %}

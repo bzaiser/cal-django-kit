@@ -13,6 +13,10 @@
         <div class="text-muted small">Vorlagen für das {{ cal_labels.program_title|default:"Programm" }} — Reihenfolge per Ziehen (<i class="bi bi-grip-vertical"></i>) oder Position festlegen</div>
     </div>
     <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'cal_kit:course_consistency' %}" class="btn btn-sm {% if consistency_issues_count %}btn-outline-warning text-dark{% else %}btn-outline-secondary{% endif %} rounded-pill px-3">
+            <i class="bi bi-diagram-3 me-1"></i>Verknüpfungs-Check
+            {% if consistency_issues_count %}<span class="badge text-bg-warning ms-1">{{ consistency_issues_count }}</span>{% endif %}
+        </a>
         <a href="{% url 'cal_kit:offering_editor_new' %}" class="btn btn-sm btn-primary rounded-pill px-3">
             <i class="bi bi-plus-lg me-1"></i>Neue {{ cal_labels.offering_singular|default:"Vorlage" }}
         </a>
@@ -291,15 +295,23 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     document.querySelectorAll('.cal-rec-select').forEach(function (sel) {
         var modal = sel.closest('.modal-body');
+        function setSectionActive(selector, active) {
+            modal.querySelectorAll(selector).forEach(function (el) {
+                el.classList.toggle('d-none', !active);
+                el.querySelectorAll('input, select, textarea').forEach(function (inp) {
+                    inp.disabled = !active;
+                });
+            });
+        }
         function toggleRec() {
             var v = sel.value;
             var isCustom = v === 'custom';
             var isMultiday = v === 'multiday';
             var isSeries = v === 'weekly' || v === 'daily' || v === 'monthly';
-            modal.querySelectorAll('.cal-rec-custom').forEach(function (el) { el.classList.toggle('d-none', !isCustom); });
-            modal.querySelectorAll('.cal-rec-multiday').forEach(function (el) { el.classList.toggle('d-none', !isMultiday); });
-            modal.querySelectorAll('.cal-rec-regular').forEach(function (el) { el.classList.toggle('d-none', !isSeries); });
-            modal.querySelectorAll('.cal-rec-weekly').forEach(function (el) { el.classList.toggle('d-none', v !== 'weekly'); });
+            setSectionActive('.cal-rec-custom', isCustom);
+            setSectionActive('.cal-rec-multiday', isMultiday);
+            setSectionActive('.cal-rec-regular', isSeries);
+            setSectionActive('.cal-rec-weekly', v === 'weekly');
             if (isCustom) {
                 var list = modal.querySelector('.cal-custom-dates-list');
                 if (list && !list.children.length) addDateRow(modal, false);
