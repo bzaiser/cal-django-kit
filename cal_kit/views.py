@@ -1788,6 +1788,15 @@ def course_consistency_view(request):
         raw_tpl_id = (request.POST.get("template_id") or "").strip()
         tid = int(raw_tid) if raw_tid.isdigit() else None
         tpl_id = int(raw_tpl_id) if raw_tpl_id.isdigit() else None
+        if fix_type == "delete_event" and tid:
+            ev = CalendarEvent.objects.filter(pk=tid).first()
+            if ev:
+                title = ev.title
+                ev.delete()
+                messages.success(request, f"Termin „{title}“ wurde gelöscht.")
+            else:
+                messages.info(request, "Termin wurde bereits gelöscht.")
+            return redirect("cal_kit:course_consistency")
         res = fix_course_consistency(fix_type=fix_type, target_id=tid, template_id=tpl_id)
         parts = []
         if res["deleted_ghosts"]:
