@@ -379,16 +379,16 @@
         opacity: 0.85;
         font-size: 0.72rem;
     }
-    .fc .fc-daygrid-event .cal-ev-content {
+    .fc .fc-dayGridMonth-view .fc-daygrid-event .cal-ev-content {
         flex-wrap: wrap;
         align-items: center;
         gap: 0.08rem 0.28rem;
         padding: 2px 5px;
     }
-    .fc .fc-daygrid-event .cal-ev-badges {
+    .fc .fc-dayGridMonth-view .fc-daygrid-event .cal-ev-badges {
         order: 2;
     }
-    .fc .fc-daygrid-event .cal-ev-title {
+    .fc .fc-dayGridMonth-view .fc-daygrid-event .cal-ev-title {
         order: 3;
         flex: 1 0 100%;
         width: 100%;
@@ -404,31 +404,76 @@
         overflow: hidden;
         line-height: 1.2;
     }
+    /* Jahresansicht (multiMonthYear): kompakte farbige Punkte statt abgeschnittenem '+ weitere' */
+    .fc .fc-multiMonth-view .fc-daygrid-day-events {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 3px;
+        margin: 2px 2px 4px !important;
+        min-height: 14px !important;
+    }
+    .fc .fc-multiMonth-view .fc-daygrid-event-harness {
+        margin: 0 !important;
+        display: inline-flex;
+    }
+    .fc .fc-multiMonth-view .fc-daygrid-event.cal-ev-outlook {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        line-height: 1;
+    }
+    .fc .fc-multiMonth-view .fc-event-main {
+        padding: 0 !important;
+        line-height: 1;
+    }
+    .cal-year-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--cal-ev-accent, var(--app-primary, #0d6efd));
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55);
+        cursor: pointer;
+    }
+    .fc .fc-multiMonth-view .fc-daygrid-more-link {
+        font-size: 0.62rem;
+        font-weight: 700;
+        line-height: 1;
+        padding: 1px 4px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--app-primary, #0d6efd) 16%, transparent);
+        color: var(--app-primary, #0d6efd);
+        margin: 0 !important;
+    }
     @media (max-width: 767.98px) {
-        .fc .fc-daygrid-event.cal-ev-outlook {
+        .fc .fc-dayGridMonth-view .fc-daygrid-event.cal-ev-outlook {
             border-left-width: 3px !important;
             border-radius: 4px !important;
         }
-        .fc .fc-daygrid-event .cal-ev-content {
+        .fc .fc-dayGridMonth-view .fc-daygrid-event .cal-ev-content {
             align-items: flex-start;
             gap: 0 0.18rem;
             padding: 1px 2px;
             font-size: 0.64rem;
             line-height: 1.15;
         }
-        .fc .fc-daygrid-event .cal-ev-type-icon {
+        .fc .fc-dayGridMonth-view .fc-daygrid-event .cal-ev-type-icon {
             font-size: 0.6rem;
             line-height: 1.15;
         }
-        .fc .fc-daygrid-event .cal-ev-time {
+        .fc .fc-dayGridMonth-view .fc-daygrid-event .cal-ev-time {
             font-size: 0.58rem;
             line-height: 1.15;
         }
-        .fc .fc-daygrid-event .cal-ev-title {
+        .fc .fc-dayGridMonth-view .fc-daygrid-event .cal-ev-title {
             font-size: 0.64rem;
             line-height: 1.15;
         }
-        .fc .fc-daygrid-event .cal-ev-badges {
+        .fc .fc-dayGridMonth-view .fc-daygrid-event .cal-ev-badges {
             display: none !important;
         }
     }
@@ -1429,6 +1474,12 @@ document.addEventListener('DOMContentLoaded', function () {
             day: 'Tag',
             list: 'Liste'
         },
+        views: {
+            multiMonthYear: {
+                dayMaxEvents: 3,
+                moreLinkText: function (n) { return '+' + n; }
+            }
+        },
         events: function (info, successCb, failureCb) {
             var url = '{% url "cal_kit:events_json" %}?start=' + encodeURIComponent(info.startStr) + '&end=' + encodeURIComponent(info.endStr);
             if (activeCatFilter) url += '&category=' + encodeURIComponent(activeCatFilter);
@@ -1484,6 +1535,15 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         },
         eventContent: function (arg) {
+            if (arg.view && arg.view.type === 'multiMonthYear') {
+                var dot = document.createElement('span');
+                dot.className = 'cal-year-dot';
+                if (arg.event.backgroundColor) {
+                    dot.style.background = arg.event.backgroundColor;
+                }
+                dot.title = (arg.timeText ? (arg.timeText + ' ') : '') + (arg.event.title || '');
+                return { domNodes: [dot] };
+            }
             var ext = arg.event.extendedProps || {};
             var isReminder = !!ext.is_reminder;
             var isAllDay = !!ext.all_day || arg.event.allDay;
