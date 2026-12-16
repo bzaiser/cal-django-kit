@@ -485,7 +485,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 body: sfd,
                 credentials: 'same-origin'
             });
-            var sd = await sr.json();
+            var sd = null;
+            try { sd = await sr.json(); } catch (je) { sd = null; }
             if (sr.ok && sd && sd.ok) {
                 if (errors.length) {
                     showAlert(uploadedIds.length + ' Foto(s) gespeichert, ' + errors.length + ' fehlgeschlagen: ' + errors.join(' | '), true);
@@ -497,7 +498,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 return;
             }
-            showAlert('Album konnte nicht gespeichert werden.', true);
+            showAlert('Album konnte nicht gespeichert werden (' + ((sd && sd.error) || ('HTTP ' + sr.status)) + ').', true);
         } catch (err) {
             showAlert('Netzwerkfehler beim Speichern des Albums.', true);
         }

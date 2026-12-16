@@ -2532,7 +2532,6 @@ def recap_manage_view(request, pk, target_type="event"):
             existing_mids = set(
                 str(mid) for mid in recap_entry.images.exclude(media_asset_id__isnull=True).values_list("media_asset_id", flat=True)
             )
-            pos_base = recap_entry.images.count()
             assets_map = {str(a.id): a for a in MediaAsset.objects.filter(pk__in=asset_ids)}
             first_added_asset = None
             for idx, aid in enumerate(asset_ids):
@@ -2548,7 +2547,6 @@ def recap_manage_view(request, pk, target_type="event"):
                     entry=recap_entry,
                     media_asset=ma,
                     caption=cap,
-                    position=pos_base + added,
                 )
                 existing_mids.add(aid)
                 added += 1
