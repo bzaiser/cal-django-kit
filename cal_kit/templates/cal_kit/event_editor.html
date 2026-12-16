@@ -135,6 +135,14 @@
                         <input class="form-check-input" type="checkbox" name="all_day" value="1" id="cteEvAllDay" {% if ev and ev.all_day %}checked{% endif %}>
                         <label class="form-check-label" for="cteEvAllDay">Ganztägiger Termin</label>
                     </div>
+                    {% if ev %}
+                    <div class="border rounded-3 p-2 bg-body-tertiary d-flex justify-content-between align-items-center gap-2">
+                        <span class="small fw-semibold"><i class="bi bi-images text-primary me-1"></i>Nachlese &amp; Fotos</span>
+                        <a href="{% url 'cal_kit:event_recap' ev.id %}" class="btn btn-xs btn-sm btn-outline-primary rounded-pill px-3 py-0">
+                            {% if ev.recap_entry_id %}Album öffnen{% else %}Fotos hochladen{% endif %}
+                        </a>
+                    </div>
+                    {% endif %}
 
                     <div>
                         <label class="form-label fw-semibold mb-1">Kalender / Kategorie</label>

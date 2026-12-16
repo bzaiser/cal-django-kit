@@ -2408,3 +2408,180 @@ def event_billing_override_view(request, pk):
     ev.save(update_fields=["honorarium_mode", "honorarium_amount", "min_participants"])
     messages.success(request, "Termin-Kalkulation aktualisiert.")
     return redirect("cal_kit:event_billing", pk=ev.id)
+
+
+@login_required
+def recap_manage_view(request, pk, target_type="event"):
+    """Nachlese / Foto-Album für einen Termin oder eine Kursvorlage verwalten (Mehrfach-Upload + Vorschau)."""
+    if not apps.is_installed("list_kit"):
+        messages.warning(request, "list_kit ist nicht installiert — Nachlese-Alben sind nicht verfügbar.")
+        return redirect("cal_kit:calendar")
+
+    from list_kit.models import Collection, Entry, EntryImage
+    from list_kit.services import get_gallery_collections_for_recap, get_or_create_recap_collection
+
+    if target_type == "offering":
+        obj = get_object_or_404(OfferingTemplate, pk=pk)
+        back_url = reverse("cal_kit:offering_list") + f"#offering-{obj.id}"
+        back_label = "Kursvorlagen"
+        default_title = f"Nachlese: {obj.title}"[:250]
+        event_date = None
+    else:
+        obj = get_object_or_404(CalendarEvent, pk=pk)
+        back_url = reverse("cal_kit:event_billing", args=[obj.id])
+        back_label = "Termin & Abrechnung"
+        d_str = timezone.localtime(obj.start_at).strftime("%d.%m.%Y") if obj.start_at else ""
+        default_title = (f"Nachlese: {obj.title} ({d_str})" if d_str else f"Nachlese: {obj.title}")[:250]
+        event_date = obj.start_at
+
+    can_manage = _has_billing_manage_access(request.user) or getattr(obj, "user_id", None) == request.user.id
+    if not can_manage:
+        return HttpResponse("Kein Zugriff.", status=403)
+
+    default_col, _ = get_or_create_recap_collection(request.user)
+    gallery_collections = get_gallery_collections_for_recap()
+    if not any(c.id == default_col.id for c in gallery_collections):
+        gallery_collections.insert(0, default_col)
+
+    recap_entry = None
+    if obj.recap_entry_id:
+        recap_entry = (
+            Entry.objects.select_related("collection", "cover_media_asset")
+            .prefetch_related("images__media_asset")
+            .filter(pk=obj.recap_entry_id)
+            .first()
+        )
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "save_album").strip()
+
+        if action == "remove_image" and recap_entry:
+            img_id = request.POST.get("image_id")
+            if img_id and str(img_id).isdigit():
+                img_obj = recap_entry.images.filter(pk=int(img_id)).first()
+                if img_obj:
+                    was_cover = recap_entry.cover_media_asset_id and img_obj.media_asset_id == recap_entry.cover_media_asset_id
+                    img_obj.delete()
+                    if was_cover:
+                        nxt = recap_entry.images.exclude(media_asset_id__isnull=True).first()
+                        recap_entry.cover_media_asset_id = nxt.media_asset_id if nxt else None
+                        recap_entry.save(update_fields=["cover_media_asset"])
+                    messages.success(request, "Bild aus der Nachlese entfernt.")
+            return redirect(request.path)
+
+        if action == "set_cover" and recap_entry:
+            asset_id = (request.POST.get("media_asset_id") or "").strip()
+            if asset_id:
+                try:
+                    from design_studio.models import MediaAsset
+                    ma = MediaAsset.objects.filter(pk=asset_id).first()
+                    if ma:
+                        recap_entry.cover_media_asset = ma
+                        recap_entry.save(update_fields=["cover_media_asset"])
+                        messages.success(request, "Titelbild aktualisiert.")
+                except Exception:
+                    pass
+            return redirect(request.path)
+
+        # Default action: save_album (create or update album + attach uploaded MediaAsset IDs)
+        album_title = (request.POST.get("album_title") or default_title).strip()[:255] or default_title
+        album_notes = (request.POST.get("album_notes") or "").strip()
+        visibility = (request.POST.get("visibility") or "public").strip()
+        if visibility not in ("public", "internal", "draft"):
+            visibility = "public"
+        target_col_id = (request.POST.get("collection_id") or "").strip()
+        target_col = default_col
+        if target_col_id:
+            found_col = Collection.objects.filter(pk=target_col_id).first()
+            if found_col:
+                target_col = found_col
+
+        if recap_entry is None:
+            recap_entry = Entry.objects.create(
+                collection=target_col,
+                title=album_title,
+                notes=album_notes,
+                visibility=visibility,
+                start_date=event_date,
+                created_by=request.user,
+            )
+            obj.recap_entry_id = recap_entry.id
+            obj.save(update_fields=["recap_entry_id"])
+        else:
+            recap_entry.title = album_title
+            recap_entry.notes = album_notes
+            recap_entry.visibility = visibility
+            if target_col.id != recap_entry.collection_id:
+                recap_entry.collection = target_col
+            if event_date and not recap_entry.start_date:
+                recap_entry.start_date = event_date
+            recap_entry.save()
+
+        asset_ids = [aid.strip() for aid in request.POST.getlist("media_asset_ids") if aid and aid.strip()]
+        captions = request.POST.getlist("media_captions")
+        cover_asset_id = (request.POST.get("cover_asset_id") or "").strip()
+        added = 0
+        if asset_ids:
+            from design_studio.models import MediaAsset
+            existing_mids = set(
+                str(mid) for mid in recap_entry.images.exclude(media_asset_id__isnull=True).values_list("media_asset_id", flat=True)
+            )
+            pos_base = recap_entry.images.count()
+            assets_map = {str(a.id): a for a in MediaAsset.objects.filter(pk__in=asset_ids)}
+            first_added_asset = None
+            for idx, aid in enumerate(asset_ids):
+                ma = assets_map.get(aid)
+                if not ma:
+                    continue
+                if first_added_asset is None:
+                    first_added_asset = ma
+                if aid in existing_mids:
+                    continue
+                cap = (captions[idx] if idx < len(captions) else "").strip()[:200]
+                EntryImage.objects.create(
+                    entry=recap_entry,
+                    media_asset=ma,
+                    caption=cap,
+                    position=pos_base + added,
+                )
+                existing_mids.add(aid)
+                added += 1
+
+            if cover_asset_id and cover_asset_id in assets_map:
+                recap_entry.cover_media_asset = assets_map[cover_asset_id]
+                recap_entry.save(update_fields=["cover_media_asset"])
+            elif not recap_entry.cover_media_asset_id and first_added_asset:
+                recap_entry.cover_media_asset = first_added_asset
+                recap_entry.save(update_fields=["cover_media_asset"])
+
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return JsonResponse({
+                "ok": True,
+                "added": added,
+                "entry_id": recap_entry.id,
+                "redirect_url": request.path,
+            })
+        messages.success(request, f"Nachlese-Album gespeichert ({added} neue Fotos hinzugefügt).")
+        return redirect(request.path)
+
+    existing_images = list(recap_entry.images.select_related("media_asset").all()) if recap_entry else []
+    public_album_url = ""
+    if recap_entry and recap_entry.visibility == "public":
+        try:
+            public_album_url = reverse("site_kit:collection_entry_detail", args=[recap_entry.id])
+        except Exception:
+            public_album_url = ""
+
+    return render(request, "cal_kit/event_recap.html", {
+        "active_tab": "offerings" if target_type == "offering" else "billing",
+        "target_type": target_type,
+        "target_obj": obj,
+        "back_url": back_url,
+        "back_label": back_label,
+        "recap_entry": recap_entry,
+        "existing_images": existing_images,
+        "default_title": default_title,
+        "default_col": default_col,
+        "gallery_collections": gallery_collections,
+        "public_album_url": public_album_url,
+    })

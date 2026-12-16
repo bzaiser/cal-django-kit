@@ -1,0 +1,450 @@
+{% extends "design_studio/layouts/base.html" %}
+{% load i18n %}
+
+{% block title %}Nachlese &amp; Fotos: {{ target_obj.title }}{% endblock %}
+
+{% block content %}
+{% include "cal_kit/includes/_cal_tabs.html" %}
+<div class="ds-tab-panel">
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <div class="small text-muted">
+            <a href="{{ back_url }}" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>{{ back_label }}</a> / Nachlese &amp; Fotos
+        </div>
+        <h3 class="fw-bold mb-0"><i class="bi bi-images text-primary me-2"></i>{{ target_obj.title }}</h3>
+        <div class="small text-muted">
+            {% if target_type == 'event' and target_obj.start_at %}{{ target_obj.start_at|date:"d.m.Y H:i" }}{% if target_obj.location %} · {{ target_obj.location }}{% endif %}{% else %}Kursvorlage · Nachlese-Album{% endif %}
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if public_album_url %}
+        <a href="{{ public_album_url }}" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+            <i class="bi bi-box-arrow-up-right me-1"></i>Öffentliches Album
+        </a>
+        {% endif %}
+        {% if recap_entry %}
+        <a href="{% url 'list_kit:collection_detail' recap_entry.collection_id %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+            <i class="bi bi-collection me-1"></i>In Galerie-Liste öffnen
+        </a>
+        {% endif %}
+        <a href="{{ back_url }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+            <i class="bi bi-arrow-left me-1"></i>Zurück
+        </a>
+    </div>
+</div>
+
+<div class="card border shadow-none rounded-4 mb-4">
+    <div class="card-header py-2 px-3 bg-body-tertiary d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-bold small"><i class="bi bi-cloud-arrow-up text-primary me-1"></i>Fotos vom Stick oder Rechner hinzufügen (Mehrfachauswahl &amp; Vorschau)</span>
+        <span class="badge bg-body-secondary text-body border rounded-pill">Preset: Bildergalerie · Auto-WebP · Auto-Format</span>
+    </div>
+    <div class="card-body p-3">
+        <form id="calRecapForm" method="post" data-upload-url="{% url 'design_studio:media_api_upload' %}" data-preview-url="{% url 'design_studio:media_api_preview' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_album">
+
+            <div class="row g-2 mb-3">
+                <div class="col-12 col-md-5">
+                    <label class="form-label small fw-semibold mb-1">Album-Titel</label>
+                    <input type="text" name="album_title" class="form-control form-control-sm" value="{{ recap_entry.title|default:default_title }}" required>
+                </div>
+                <div class="col-6 col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Ziel-Galerie</label>
+                    <select name="collection_id" class="form-select form-select-sm">
+                        {% for col in gallery_collections %}
+                        <option value="{{ col.id }}" {% if recap_entry and recap_entry.collection_id == col.id %}selected{% elif not recap_entry and col.id == default_col.id %}selected{% endif %}>{{ col.title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Sichtbarkeit</label>
+                    <select name="visibility" class="form-select form-select-sm">
+                        <option value="public" {% if not recap_entry or recap_entry.visibility == 'public' %}selected{% endif %}>Öffentlich (Webseite &amp; /bilder/)</option>
+                        <option value="draft" {% if recap_entry and recap_entry.visibility == 'draft' %}selected{% endif %}>Entwurf (erst prüfen)</option>
+                        <option value="internal" {% if recap_entry and recap_entry.visibility == 'internal' %}selected{% endif %}>Nur intern</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold mb-1">Kurzer Rückblick / Beschreibung (optional)</label>
+                    <textarea name="album_notes" rows="2" class="form-control form-control-sm" placeholder="z. B. Tolle Ergebnisse beim Aquarell-Wochenende…">{{ recap_entry.notes|default:"" }}</textarea>
+                </div>
+            </div>
+
+            <div id="recapDropzone" class="border border-2 border-dashed rounded-4 p-4 text-center bg-body-tertiary mb-3" style="cursor: pointer;">
+                <i class="bi bi-images fs-1 text-primary d-block mb-1"></i>
+                <div class="fw-semibold">Fotos hierher ziehen oder zum Auswählen klicken</div>
+                <div class="small text-muted">Mehrfachauswahl möglich · JPG, PNG, WebP, HEIC/HEIF/HIF (iPhone HDR), AVIF, GIF, BMP, TIFF (max. 20 MB je Bild)</div>
+                <div class="small text-muted mt-1">Alle ausgewählten Bilder erscheinen zuerst in der Vorschau — du kannst einzelne Bilder vor dem Speichern abwählen.</div>
+                <input type="file" id="recapFileInput" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif,image/bmp,image/tiff,.jpg,.jpeg,.mpo,.png,.webp,.gif,.heic,.heif,.hif,.avif,.bmp,.tif,.tiff" class="d-none">
+            </div>
+
+            <div id="recapPreviewSection" class="d-none mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div class="small fw-semibold">
+                        Vorschau: <span id="recapSelectedCount" class="text-primary">0</span> von <span id="recapTotalCount">0</span> markiert
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" id="recapSelectAll" class="btn btn-xs btn-outline-secondary rounded-pill px-2 py-0 small">Alle markieren</button>
+                        <button type="button" id="recapSelectNone" class="btn btn-xs btn-outline-secondary rounded-pill px-2 py-0 small">Keine</button>
+                        <button type="button" id="recapClearQueue" class="btn btn-xs btn-outline-danger rounded-pill px-2 py-0 small">Auswahl leeren</button>
+                    </div>
+                </div>
+                <div id="recapPreviewGrid" class="row g-2"></div>
+            </div>
+
+            <div class="row g-2 align-items-center mb-3">
+                <div class="col-12 col-md-7">
+                    <div class="form-check small mb-0">
+                        <input class="form-check-input" type="checkbox" id="recapRights" checked required>
+                        <label class="form-check-label text-muted" for="recapRights">
+                            Urheber- &amp; Persönlichkeitsrechte geklärt (EXIF/GPS-Daten werden automatisch entfernt).
+                        </label>
+                    </div>
+                </div>
+                <div class="col-12 col-md-5 text-md-end">
+                    <div class="form-check form-switch d-inline-block small mb-0">
+                        <input class="form-check-input" type="checkbox" id="recapKeepAspect" checked>
+                        <label class="form-check-label" for="recapKeepAspect">Original-Proportion erhalten</label>
+                    </div>
+                </div>
+            </div>
+
+            <div id="recapProgressWrap" class="d-none mb-3">
+                <div class="d-flex justify-content-between small mb-1">
+                    <span id="recapProgressText" class="fw-semibold text-primary">Lade hoch…</span>
+                    <span id="recapProgressPct" class="font-monospace">0%</span>
+                </div>
+                <div class="progress" style="height: 8px;">
+                    <div id="recapProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <div id="recapAlert" class="alert py-2 px-3 small d-none mb-3"></div>
+
+            <div class="d-flex flex-wrap justify-content-end gap-2">
+                <button type="submit" id="recapSaveBtn" class="btn btn-sm btn-primary rounded-pill px-4 fw-semibold">
+                    <i class="bi bi-check2-circle me-1"></i><span id="recapSaveBtnLabel">{% if recap_entry %}Album &amp; neue Fotos speichern{% else %}Nachlese-Album erstellen &amp; speichern{% endif %}</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if recap_entry %}
+<div class="card border shadow-none rounded-4">
+    <div class="card-header py-2 px-3 bg-body-tertiary d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-bold small"><i class="bi bi-collection text-primary me-1"></i>Bereits im Album „{{ recap_entry.title }}“ ({{ existing_images|length }} Fotos)</span>
+        <span class="badge {% if recap_entry.visibility == 'public' %}text-bg-success{% else %}bg-body-secondary text-body border{% endif %} rounded-pill">{{ recap_entry.get_visibility_display }}</span>
+    </div>
+    <div class="card-body p-3">
+        {% if existing_images %}
+        <div class="row g-3">
+            {% for img in existing_images %}
+            <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+                <div class="card border shadow-none rounded-3 h-100 overflow-hidden">
+                    <div class="position-relative bg-body-tertiary" style="aspect-ratio: 1/1;">
+                        <img src="{{ img.resolved_url }}" alt="{{ img.caption|default:recap_entry.title }}" loading="lazy" class="w-100 h-100 object-fit-cover">
+                        {% if recap_entry.cover_media_asset_id and img.media_asset_id == recap_entry.cover_media_asset_id %}
+                        <span class="badge text-bg-primary position-absolute top-0 start-0 m-1" style="font-size: 0.68rem;"><i class="bi bi-star-fill me-1"></i>Titelbild</span>
+                        {% endif %}
+                    </div>
+                    <div class="card-body p-2 d-flex flex-column gap-1">
+                        {% if img.caption %}<div class="small text-truncate" title="{{ img.caption }}">{{ img.caption }}</div>{% endif %}
+                        <div class="d-flex justify-content-between align-items-center gap-1 mt-auto pt-1 border-top">
+                            {% if img.media_asset_id and recap_entry.cover_media_asset_id != img.media_asset_id %}
+                            <form method="post" class="m-0">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="set_cover">
+                                <input type="hidden" name="media_asset_id" value="{{ img.media_asset_id }}">
+                                <button type="submit" class="btn btn-xs btn-outline-primary rounded-pill py-0 px-2" style="font-size: 0.7rem;" title="Als Album-Titelbild setzen"><i class="bi bi-star"></i></button>
+                            </form>
+                            {% else %}
+                            <span></span>
+                            {% endif %}
+                            <form method="post" class="m-0" onsubmit="return confirm('Dieses Foto aus der Nachlese entfernen?');">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="remove_image">
+                                <input type="hidden" name="image_id" value="{{ img.id }}">
+                                <button type="submit" class="btn btn-xs btn-outline-danger rounded-pill py-0 px-2" style="font-size: 0.7rem;" title="Entfernen"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-muted small text-center py-3">Noch keine Fotos im Album gespeichert. Ziehe oben Bilder in das Upload-Feld.</div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var form = document.getElementById('calRecapForm');
+    var dz = document.getElementById('recapDropzone');
+    var fileInput = document.getElementById('recapFileInput');
+    var previewSection = document.getElementById('recapPreviewSection');
+    var previewGrid = document.getElementById('recapPreviewGrid');
+    var selCountEl = document.getElementById('recapSelectedCount');
+    var totCountEl = document.getElementById('recapTotalCount');
+    var saveBtn = document.getElementById('recapSaveBtn');
+    var saveBtnLabel = document.getElementById('recapSaveBtnLabel');
+    var alertBox = document.getElementById('recapAlert');
+    var progWrap = document.getElementById('recapProgressWrap');
+    var progText = document.getElementById('recapProgressText');
+    var progPct = document.getElementById('recapProgressPct');
+    var progBar = document.getElementById('recapProgressBar');
+    var csrf = form.querySelector('[name="csrfmiddlewaretoken"]').value;
+    var uploadUrl = form.dataset.uploadUrl;
+    var previewUrl = form.dataset.previewUrl;
+
+    var queue = [];
+    var coverUid = null;
+    var seq = 0;
+
+    function showAlert(msg, isErr) {
+        if (!msg) { alertBox.classList.add('d-none'); return; }
+        alertBox.className = 'alert py-2 px-3 small mb-3 ' + (isErr ? 'alert-danger' : 'alert-success');
+        alertBox.textContent = msg;
+    }
+
+    function fmtSize(bytes) {
+        if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    }
+
+    function updateCounts() {
+        var checked = queue.filter(function (it) { return it.selected; }).length;
+        selCountEl.textContent = checked;
+        totCountEl.textContent = queue.length;
+        previewSection.classList.toggle('d-none', queue.length === 0);
+        if (checked > 0) {
+            saveBtnLabel.textContent = checked + ' markierte Foto(s) im Album speichern';
+        } else {
+            saveBtnLabel.textContent = 'Album-Details speichern';
+        }
+    }
+
+    function setCover(uid) {
+        coverUid = uid;
+        previewGrid.querySelectorAll('[data-cover-btn]').forEach(function (b) {
+            var active = b.dataset.coverBtn === uid;
+            b.className = 'btn btn-xs rounded-pill py-0 px-2 ' + (active ? 'btn-primary' : 'btn-outline-secondary');
+            b.innerHTML = active ? '<i class="bi bi-star-fill me-1"></i>Titel' : '<i class="bi bi-star"></i>';
+        });
+    }
+
+    function fetchServerPreview(file, imgEl, badgeEl) {
+        var fd = new FormData();
+        fd.append('file', file);
+        fetch(previewUrl, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrf },
+            body: fd,
+            credentials: 'same-origin'
+        }).then(function (r) {
+            if (!r.ok) throw new Error('preview failed');
+            return r.blob();
+        }).then(function (blob) {
+            imgEl.src = URL.createObjectURL(blob);
+            if (badgeEl) badgeEl.textContent = 'HEIC/HDR';
+        }).catch(function () {
+            if (badgeEl) badgeEl.textContent = 'Vorschau n. Upload';
+        });
+    }
+
+    function addFiles(fileList) {
+        Array.from(fileList || []).forEach(function (file) {
+            var uid = 'f-' + (++seq);
+            var item = { uid: uid, file: file, selected: true, caption: '' };
+            queue.push(item);
+            if (!coverUid) coverUid = uid;
+
+            var col = document.createElement('div');
+            col.className = 'col-6 col-sm-4 col-md-3 col-lg-2';
+            col.dataset.uid = uid;
+            col.innerHTML =
+                '<div class="card border rounded-3 h-100 overflow-hidden">' +
+                '  <div class="position-relative bg-body-tertiary d-flex align-items-center justify-content-center" style="aspect-ratio: 1/1;">' +
+                '    <img class="w-100 h-100 object-fit-cover" alt="">' +
+                '    <div class="form-check position-absolute top-0 start-0 m-1 bg-body bg-opacity-75 rounded-2 px-1 py-0">' +
+                '      <input class="form-check-input m-0" type="checkbox" checked data-sel-cb>' +
+                '    </div>' +
+                '    <span class="badge bg-dark bg-opacity-75 text-white position-absolute bottom-0 end-0 m-1" style="font-size: 0.65rem;" data-fmt-badge>' + fmtSize(file.size) + '</span>' +
+                '  </div>' +
+                '  <div class="card-body p-2 d-flex flex-column gap-1">' +
+                '    <div class="text-truncate" style="font-size: 0.72rem;" title="' + file.name.replace(/"/g, '&quot;') + '">' + file.name + '</div>' +
+                '    <input type="text" class="form-control form-control-sm py-0 px-1" style="font-size: 0.72rem;" placeholder="Bildunterschrift…" data-cap-input>' +
+                '    <div class="d-flex justify-content-between align-items-center pt-1">' +
+                '      <button type="button" class="btn btn-xs btn-outline-secondary rounded-pill py-0 px-2" style="font-size: 0.68rem;" data-cover-btn="' + uid + '" title="Als Titelbild"><i class="bi bi-star"></i></button>' +
+                '      <button type="button" class="btn btn-xs btn-outline-danger rounded-pill py-0 px-1" style="font-size: 0.68rem;" data-rm-btn title="Entfernen"><i class="bi bi-x"></i></button>' +
+                '    </div>' +
+                '  </div>' +
+                '</div>';
+
+            var imgEl = col.querySelector('img');
+            var badgeEl = col.querySelector('[data-fmt-badge]');
+            var retried = false;
+            imgEl.onerror = function () {
+                if (retried) return;
+                retried = true;
+                fetchServerPreview(file, imgEl, badgeEl);
+            };
+            imgEl.src = URL.createObjectURL(file);
+
+            col.querySelector('[data-sel-cb]').addEventListener('change', function (e) {
+                item.selected = e.target.checked;
+                col.querySelector('.card').classList.toggle('opacity-50', !item.selected);
+                updateCounts();
+            });
+            col.querySelector('[data-cap-input]').addEventListener('input', function (e) {
+                item.caption = e.target.value;
+            });
+            col.querySelector('[data-cover-btn]').addEventListener('click', function () {
+                setCover(uid);
+            });
+            col.querySelector('[data-rm-btn]').addEventListener('click', function () {
+                queue = queue.filter(function (x) { return x.uid !== uid; });
+                col.remove();
+                if (coverUid === uid) coverUid = queue.length ? queue[0].uid : null;
+                if (coverUid) setCover(coverUid);
+                updateCounts();
+            });
+
+            previewGrid.appendChild(col);
+        });
+        if (coverUid) setCover(coverUid);
+        updateCounts();
+    }
+
+    dz.addEventListener('click', function () { fileInput.click(); });
+    dz.addEventListener('dragover', function (e) { e.preventDefault(); dz.classList.add('border-primary'); });
+    dz.addEventListener('dragleave', function () { dz.classList.remove('border-primary'); });
+    dz.addEventListener('drop', function (e) {
+        e.preventDefault();
+        dz.classList.remove('border-primary');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+            addFiles(e.dataTransfer.files);
+        }
+    });
+    fileInput.addEventListener('change', function () {
+        if (fileInput.files && fileInput.files.length) {
+            addFiles(fileInput.files);
+            fileInput.value = '';
+        }
+    });
+
+    document.getElementById('recapSelectAll').addEventListener('click', function () {
+        queue.forEach(function (it) { it.selected = true; });
+        previewGrid.querySelectorAll('[data-sel-cb]').forEach(function (cb) { cb.checked = true; cb.closest('.card').classList.remove('opacity-50'); });
+        updateCounts();
+    });
+    document.getElementById('recapSelectNone').addEventListener('click', function () {
+        queue.forEach(function (it) { it.selected = false; });
+        previewGrid.querySelectorAll('[data-sel-cb]').forEach(function (cb) { cb.checked = false; cb.closest('.card').classList.add('opacity-50'); });
+        updateCounts();
+    });
+    document.getElementById('recapClearQueue').addEventListener('click', function () {
+        queue = [];
+        coverUid = null;
+        previewGrid.innerHTML = '';
+        updateCounts();
+    });
+
+    form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        showAlert('', false);
+        var selectedItems = queue.filter(function (it) { return it.selected; });
+        saveBtn.disabled = true;
+
+        var uploadedIds = [];
+        var uploadedCaps = [];
+        var coverAssetId = '';
+        var errors = [];
+        var keepAspect = document.getElementById('recapKeepAspect').checked;
+        var albumTitle = (form.querySelector('[name="album_title"]').value || '').trim();
+
+        if (selectedItems.length > 0) {
+            progWrap.classList.remove('d-none');
+            for (var i = 0; i < selectedItems.length; i++) {
+                var it = selectedItems[i];
+                var pct = Math.round(((i) / selectedItems.length) * 100);
+                progText.textContent = 'Optimiere & speichere Foto ' + (i + 1) + ' von ' + selectedItems.length + ' (' + it.file.name + ')…';
+                progPct.textContent = pct + '%';
+                progBar.style.width = pct + '%';
+
+                var ufd = new FormData();
+                ufd.append('file', it.file);
+                ufd.append('category', 'gallery');
+                ufd.append('orientation', 'auto');
+                ufd.append('keep_aspect_present', '1');
+                if (keepAspect) ufd.append('keep_aspect', '1');
+                ufd.append('title', it.caption || albumTitle);
+                ufd.append('alt_text', it.caption || albumTitle);
+                ufd.append('tags', 'Nachlese');
+                ufd.append('scope', 'editorial');
+                ufd.append('rights_confirmed', '1');
+
+                try {
+                    var r = await fetch(uploadUrl, {
+                        method: 'POST',
+                        headers: { 'X-CSRFToken': csrf },
+                        body: ufd,
+                        credentials: 'same-origin'
+                    });
+                    var d = await r.json();
+                    if (r.ok && d && d.ok && d.asset && d.asset.id) {
+                        uploadedIds.push(d.asset.id);
+                        uploadedCaps.push(it.caption || '');
+                        if (it.uid === coverUid) coverAssetId = d.asset.id;
+                    } else {
+                        errors.push(it.file.name + ': ' + ((d && d.error) || 'Upload fehlgeschlagen'));
+                    }
+                } catch (err) {
+                    errors.push(it.file.name + ': Netzwerkfehler');
+                }
+            }
+            progPct.textContent = '100%';
+            progBar.style.width = '100%';
+        }
+
+        progText.textContent = 'Verknüpfe Fotos im Nachlese-Album…';
+        var sfd = new FormData(form);
+        uploadedIds.forEach(function (id) { sfd.append('media_asset_ids', id); });
+        uploadedCaps.forEach(function (c) { sfd.append('media_captions', c); });
+        if (coverAssetId) sfd.append('cover_asset_id', coverAssetId);
+
+        try {
+            var sr = await fetch(window.location.href, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest' },
+                body: sfd,
+                credentials: 'same-origin'
+            });
+            var sd = await sr.json();
+            if (sr.ok && sd && sd.ok) {
+                if (errors.length) {
+                    showAlert(uploadedIds.length + ' Foto(s) gespeichert, ' + errors.length + ' übersprungen: ' + errors.slice(0, 3).join(' | '), true);
+                    saveBtn.disabled = false;
+                    setTimeout(function () { window.location.reload(); }, 2000);
+                } else {
+                    window.location.reload();
+                }
+                return;
+            }
+            showAlert('Album konnte nicht gespeichert werden.', true);
+        } catch (err) {
+            showAlert('Netzwerkfehler beim Speichern des Albums.', true);
+        }
+        saveBtn.disabled = false;
+    });
+});
+</script>
+{% endblock %}

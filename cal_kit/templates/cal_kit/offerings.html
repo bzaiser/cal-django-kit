@@ -122,9 +122,14 @@
                     {% endif %}
                 </div>
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top pt-2">
-                    <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#createEventModal-{{ o.id }}">
-                        <i class="bi bi-calendar-plus me-1"></i>Termin anlegen
-                    </button>
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#createEventModal-{{ o.id }}">
+                            <i class="bi bi-calendar-plus me-1"></i>Termin anlegen
+                        </button>
+                        <a href="{% url 'cal_kit:offering_recap' o.id %}" class="btn btn-sm {% if o.recap_entry_id %}btn-outline-primary{% else %}btn-outline-secondary{% endif %} rounded-pill px-3" title="Nachlese-Fotos hochladen &amp; verknüpfen">
+                            <i class="bi bi-images me-1"></i>Nachlese{% if o.recap_entry_id %} <i class="bi bi-check2-circle ms-1 text-success"></i>{% endif %}
+                        </a>
+                    </div>
                     <div class="d-flex gap-1">
                         {% if can_approve_program and o.approval_status != 'approved' %}
                         <form method="post" action="{% url 'cal_kit:offering_approve' o.id %}" class="d-inline">

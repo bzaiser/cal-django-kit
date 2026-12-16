@@ -36,4 +36,6 @@ urlpatterns = [
     path("events/<int:pk>/billing/to-finance/", views.event_billing_to_finance_view, name="event_billing_to_finance"),
     path("events/<int:pk>/billing/add-cost/", views.event_billing_add_cost_view, name="event_billing_add_cost"),
     path("events/<int:pk>/billing/override/", views.event_billing_override_view, name="event_billing_override"),
+    path("events/<int:pk>/recap/", views.recap_manage_view, {"target_type": "event"}, name="event_recap"),
+    path("offerings/<int:pk>/recap/", views.recap_manage_view, {"target_type": "offering"}, name="offering_recap"),
 ]

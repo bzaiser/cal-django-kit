@@ -140,6 +140,14 @@
                         <input type="text" name="default_location" data-cte-bind="default_location" class="form-control form-control-sm" value="{% if o %}{{ o.default_location }}{% endif %}" list="cteOffLocList">
                         <datalist id="cteOffLocList">{% for l in location_options %}<option value="{{ l.label }}">{% endfor %}</datalist>
                     </div>
+                    {% if o %}
+                    <div class="border rounded-3 p-2 bg-body-tertiary d-flex justify-content-between align-items-center gap-2">
+                        <span class="small fw-semibold"><i class="bi bi-images text-primary me-1"></i>Nachlese &amp; Fotos</span>
+                        <a href="{% url 'cal_kit:offering_recap' o.id %}" class="btn btn-xs btn-sm btn-outline-primary rounded-pill px-3 py-0">
+                            {% if o.recap_entry_id %}Album öffnen{% else %}Fotos hochladen{% endif %}
+                        </a>
+                    </div>
+                    {% endif %}
 
                     <div class="row g-2 border-top pt-2">
                         <div class="col-4">

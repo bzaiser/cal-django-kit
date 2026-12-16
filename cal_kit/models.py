@@ -149,6 +149,7 @@ class OfferingTemplate(models.Model):
     show_in_program = models.BooleanField(default=True)
     approval_status = models.CharField(max_length=16, choices=APPROVAL_STATUS_CHOICES, default="approved", db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
+    recap_entry_id = models.PositiveIntegerField(null=True, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -249,6 +250,7 @@ class CalendarEvent(models.Model):
     recurrence_weekdays = models.CharField(max_length=20, blank=True, default="")
     # List of {"date": "YYYY-MM-DD", "start": "HH:MM", "end": "HH:MM"} when rule=custom
     custom_dates_json = models.JSONField(default=list, blank=True)
+    recap_entry_id = models.PositiveIntegerField(null=True, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
