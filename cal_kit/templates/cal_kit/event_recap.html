@@ -262,29 +262,62 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    function fetchServerPreview(file, imgEl, badgeEl) {
-        var fd = new FormData();
-        fd.append('file', file);
-        fetch(previewUrl, {
-            method: 'POST',
-            headers: { 'X-CSRFToken': csrf },
-            body: fd,
-            credentials: 'same-origin'
-        }).then(function (r) {
-            if (!r.ok) throw new Error('preview failed');
-            return r.blob();
-        }).then(function (blob) {
-            imgEl.src = URL.createObjectURL(blob);
-            if (badgeEl) badgeEl.textContent = 'HEIC/HDR';
-        }).catch(function () {
-            if (badgeEl) badgeEl.textContent = 'Vorschau n. Upload';
-        });
+    var previewQueue = [];
+    var previewActive = 0;
+
+    function runPreviewQueue() {
+        while (previewActive < 2 && previewQueue.length > 0) {
+            var job = previewQueue.shift();
+            previewActive++;
+            (function (j) {
+                var fd = new FormData();
+                fd.append('file', j.file);
+                fetch(previewUrl, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrf },
+                    body: fd,
+                    credentials: 'same-origin'
+                }).then(async function (r) {
+                    if (!r.ok) {
+                        var errTxt = 'Datei nicht lesbar';
+                        try { var d = await r.json(); if (d && d.error) errTxt = d.error; } catch (e) {}
+                        throw new Error(errTxt);
+                    }
+                    return r.blob();
+                }).then(function (blob) {
+                    j.imgEl.src = URL.createObjectURL(blob);
+                    if (j.badgeEl) j.badgeEl.textContent = 'HEIC/HDR';
+                }).catch(function (err) {
+                    j.item.selected = false;
+                    j.item.broken = true;
+                    if (j.badgeEl) { j.badgeEl.className = 'badge text-bg-danger position-absolute bottom-0 end-0 m-1'; j.badgeEl.textContent = 'Defekt'; }
+                    if (j.colEl) {
+                        var card = j.colEl.querySelector('.card');
+                        if (card) card.classList.add('border-danger', 'opacity-75');
+                        var cb = j.colEl.querySelector('[data-sel-cb]');
+                        if (cb) { cb.checked = false; cb.disabled = true; }
+                        var errEl = j.colEl.querySelector('[data-err-hint]');
+                        if (errEl) { errEl.textContent = err.message || 'Unvollständige / defekte Datei'; errEl.classList.remove('d-none'); }
+                    }
+                    updateCounts();
+                }).finally(function () {
+                    previewActive--;
+                    runPreviewQueue();
+                });
+            })(job);
+        }
+    }
+
+    function fetchServerPreview(item, file, imgEl, badgeEl, colEl) {
+        if (badgeEl) badgeEl.textContent = 'Lädt…';
+        previewQueue.push({ item: item, file: file, imgEl: imgEl, badgeEl: badgeEl, colEl: colEl });
+        runPreviewQueue();
     }
 
     function addFiles(fileList) {
         Array.from(fileList || []).forEach(function (file) {
             var uid = 'f-' + (++seq);
-            var item = { uid: uid, file: file, selected: true, caption: '' };
+            var item = { uid: uid, file: file, selected: true, broken: false, caption: '' };
             queue.push(item);
             if (!coverUid) coverUid = uid;
 
@@ -293,7 +326,7 @@ document.addEventListener('DOMContentLoaded', function () {
             col.dataset.uid = uid;
             col.innerHTML =
                 '<div class="card border rounded-3 h-100 overflow-hidden">' +
-                '  <div class="position-relative bg-body-tertiary d-flex align-items-center justify-content-center" style="aspect-ratio: 1/1;">' +
+                '  <div class="position-relative bg-body-tertiary d-flex align-items-center justify-content-center overflow-hidden" style="height: 120px;">' +
                 '    <img class="w-100 h-100 object-fit-cover" alt="">' +
                 '    <div class="form-check position-absolute top-0 start-0 m-1 bg-body bg-opacity-75 rounded-2 px-1 py-0">' +
                 '      <input class="form-check-input m-0" type="checkbox" checked data-sel-cb>' +
@@ -302,8 +335,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 '  </div>' +
                 '  <div class="card-body p-2 d-flex flex-column gap-1">' +
                 '    <div class="text-truncate" style="font-size: 0.72rem;" title="' + file.name.replace(/"/g, '&quot;') + '">' + file.name + '</div>' +
+                '    <div class="text-danger d-none" style="font-size: 0.66rem; line-height: 1.2;" data-err-hint></div>' +
                 '    <input type="text" class="form-control form-control-sm py-0 px-1" style="font-size: 0.72rem;" placeholder="Bildunterschrift…" data-cap-input>' +
-                '    <div class="d-flex justify-content-between align-items-center pt-1">' +
+                '    <div class="d-flex justify-content-between align-items-center pt-1 mt-auto">' +
                 '      <button type="button" class="btn btn-xs btn-outline-secondary rounded-pill py-0 px-2" style="font-size: 0.68rem;" data-cover-btn="' + uid + '" title="Als Titelbild"><i class="bi bi-star"></i></button>' +
                 '      <button type="button" class="btn btn-xs btn-outline-danger rounded-pill py-0 px-1" style="font-size: 0.68rem;" data-rm-btn title="Entfernen"><i class="bi bi-x"></i></button>' +
                 '    </div>' +
@@ -316,7 +350,7 @@ document.addEventListener('DOMContentLoaded', function () {
             imgEl.onerror = function () {
                 if (retried) return;
                 retried = true;
-                fetchServerPreview(file, imgEl, badgeEl);
+                fetchServerPreview(item, file, imgEl, badgeEl, col);
             };
             imgEl.src = URL.createObjectURL(file);
 
