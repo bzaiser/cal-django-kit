@@ -38,4 +38,5 @@ urlpatterns = [
     path("events/<int:pk>/billing/override/", views.event_billing_override_view, name="event_billing_override"),
     path("events/<int:pk>/recap/", views.recap_manage_view, {"target_type": "event"}, name="event_recap"),
     path("offerings/<int:pk>/recap/", views.recap_manage_view, {"target_type": "offering"}, name="offering_recap"),
+    path("programs/<int:pk>/recap/", views.recap_manage_view, {"target_type": "program"}, name="program_recap"),
 ]

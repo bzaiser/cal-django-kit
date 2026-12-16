@@ -14,7 +14,7 @@
         </div>
         <h3 class="fw-bold mb-0"><i class="bi bi-images text-primary me-2"></i>{{ target_obj.title }}</h3>
         <div class="small text-muted">
-            {% if target_type == 'event' and target_obj.start_at %}{{ target_obj.start_at|date:"d.m.Y H:i" }}{% if target_obj.location %} · {{ target_obj.location }}{% endif %}{% else %}Kursvorlage · Nachlese-Album{% endif %}
+            {% if target_type == 'program' %}Gesamt-Programm · Nachlese-Album (wird automatisch mit Einzel-Nachlesen zusammengefasst){% elif target_type == 'event' and target_obj.start_at %}{{ target_obj.start_at|date:"d.m.Y H:i" }}{% if target_obj.location %} · {{ target_obj.location }}{% endif %}{% else %}Kursvorlage · Nachlese-Album{% endif %}
         </div>
     </div>
     <div class="d-flex flex-wrap gap-2">
@@ -177,6 +177,24 @@
         {% else %}
         <div class="text-muted small text-center py-3">Noch keine Fotos im Album gespeichert. Ziehe oben Bilder in das Upload-Feld.</div>
         {% endif %}
+    </div>
+</div>
+{% endif %}
+
+{% if child_recaps %}
+<div class="card border shadow-none rounded-4 mt-4">
+    <div class="card-header py-2 px-3 bg-body-tertiary fw-bold small">
+        <i class="bi bi-diagram-3 text-primary me-1"></i>Einzel-Nachlesen aus Kursen &amp; Terminen dieses Programms ({{ child_recaps|length }})
+    </div>
+    <div class="card-body p-3">
+        <div class="small text-muted mb-2">Diese Alben werden auf der öffentlichen Programmseite automatisch mit den Programm-Fotos oben zusammengefasst angezeigt.</div>
+        <div class="d-flex flex-wrap gap-2">
+            {% for cr in child_recaps %}
+            <a href="{% url 'list_kit:collection_detail' cr.collection_id %}" class="badge bg-body-secondary text-body border text-decoration-none py-2 px-3 rounded-pill">
+                <i class="bi bi-images text-primary me-1"></i>{{ cr.title }} ({{ cr.photo_count }} Fotos · {{ cr.visibility }})
+            </a>
+            {% endfor %}
+        </div>
     </div>
 </div>
 {% endif %}

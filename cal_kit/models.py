@@ -72,6 +72,7 @@ class Program(models.Model):
     is_featured = models.BooleanField(default=False)
     budget_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     position = models.PositiveIntegerField(default=0, db_index=True)
+    recap_entry_id = models.PositiveIntegerField(null=True, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

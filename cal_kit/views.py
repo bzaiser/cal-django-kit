@@ -2420,7 +2420,13 @@ def recap_manage_view(request, pk, target_type="event"):
     from list_kit.models import Collection, Entry, EntryImage
     from list_kit.services import get_gallery_collections_for_recap, get_or_create_recap_collection
 
-    if target_type == "offering":
+    if target_type == "program":
+        obj = get_object_or_404(Program, pk=pk)
+        back_url = reverse("cal_kit:program_list")
+        back_label = "Programme"
+        default_title = f"Nachlese: {obj.title}"[:250]
+        event_date = None
+    elif target_type == "offering":
         obj = get_object_or_404(OfferingTemplate, pk=pk)
         back_url = reverse("cal_kit:offering_list") + f"#offering-{obj.id}"
         back_label = "Kursvorlagen"
@@ -2572,14 +2578,37 @@ def recap_manage_view(request, pk, target_type="event"):
         except Exception:
             public_album_url = ""
 
+    child_recaps = []
+    if target_type == "program":
+        child_eids = set(
+            OfferingTemplate.objects.filter(program=obj, recap_entry_id__isnull=False)
+            .values_list("recap_entry_id", flat=True)
+        )
+        child_eids.update(
+            CalendarEvent.objects.filter(offering_template__program=obj, recap_entry_id__isnull=False)
+            .values_list("recap_entry_id", flat=True)
+        )
+        if obj.recap_entry_id:
+            child_eids.discard(obj.recap_entry_id)
+        if child_eids:
+            for ce in Entry.objects.filter(pk__in=child_eids).prefetch_related("images").order_by("-created_at"):
+                child_recaps.append({
+                    "id": ce.id,
+                    "title": ce.title,
+                    "visibility": ce.get_visibility_display(),
+                    "photo_count": ce.images.count(),
+                    "collection_id": ce.collection_id,
+                })
+
     return render(request, "cal_kit/event_recap.html", {
-        "active_tab": "offerings" if target_type == "offering" else "billing",
+        "active_tab": "programs" if target_type == "program" else ("offerings" if target_type == "offering" else "billing"),
         "target_type": target_type,
         "target_obj": obj,
         "back_url": back_url,
         "back_label": back_label,
         "recap_entry": recap_entry,
         "existing_images": existing_images,
+        "child_recaps": child_recaps,
         "default_title": default_title,
         "default_col": default_col,
         "gallery_collections": gallery_collections,

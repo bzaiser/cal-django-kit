@@ -103,6 +103,9 @@
                 <a href="{% url 'cal_kit:offering_list' %}?program={{ prog.id }}" class="btn btn-sm btn-outline-primary rounded-pill px-2" title="Vorlagen dieses Programms bearbeiten">
                     <i class="bi bi-collection me-1"></i>Vorlagen
                 </a>
+                <a href="{% url 'cal_kit:program_recap' prog.id %}" class="btn btn-sm {% if prog.recap_entry_id %}btn-outline-primary{% else %}btn-outline-secondary{% endif %} rounded-pill px-2" title="Nachlese-Fotos für das gesamte Programm hochladen">
+                    <i class="bi bi-images me-1"></i>Nachlese{% if prog.recap_entry_id %} <i class="bi bi-check2-circle ms-1 text-success"></i>{% endif %}
+                </a>
                 <form method="post" class="d-inline" onsubmit="return confirm('Programm „{{ prog.title|escapejs }}“ inkl. aller {{ prog.offering_count }} aktiven Vorlagen als neuen Entwurf kopieren?');">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="duplicate">
