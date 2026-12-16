@@ -123,6 +123,9 @@
             <div id="recapAlert" class="alert py-2 px-3 small d-none mb-3"></div>
 
             <div class="d-flex flex-wrap justify-content-end gap-2">
+                <button type="button" id="recapReloadBtn" class="btn btn-sm btn-success rounded-pill px-4 fw-semibold d-none" onclick="window.location.reload();">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Fertig &amp; Album neu laden
+                </button>
                 <button type="submit" id="recapSaveBtn" class="btn btn-sm btn-primary rounded-pill px-4 fw-semibold">
                     <i class="bi bi-check2-circle me-1"></i><span id="recapSaveBtnLabel">{% if recap_entry %}Album &amp; neue Fotos speichern{% else %}Nachlese-Album erstellen &amp; speichern{% endif %}</span>
                 </button>
@@ -417,13 +420,15 @@ document.addEventListener('DOMContentLoaded', function () {
                         body: ufd,
                         credentials: 'same-origin'
                     });
-                    var d = await r.json();
+                    var d = null;
+                    try { d = await r.json(); } catch (je) { d = null; }
                     if (r.ok && d && d.ok && d.asset && d.asset.id) {
                         uploadedIds.push(d.asset.id);
                         uploadedCaps.push(it.caption || '');
                         if (it.uid === coverUid) coverAssetId = d.asset.id;
                     } else {
-                        errors.push(it.file.name + ': ' + ((d && d.error) || 'Upload fehlgeschlagen'));
+                        var errMsg = (d && d.error) ? d.error : ('HTTP ' + r.status + (r.status === 413 ? ' (Datei zu groß für Server-Limit)' : ''));
+                        errors.push(it.file.name + ': ' + errMsg);
                     }
                 } catch (err) {
                     errors.push(it.file.name + ': Netzwerkfehler');
@@ -449,9 +454,10 @@ document.addEventListener('DOMContentLoaded', function () {
             var sd = await sr.json();
             if (sr.ok && sd && sd.ok) {
                 if (errors.length) {
-                    showAlert(uploadedIds.length + ' Foto(s) gespeichert, ' + errors.length + ' übersprungen: ' + errors.slice(0, 3).join(' | '), true);
+                    showAlert(uploadedIds.length + ' Foto(s) gespeichert, ' + errors.length + ' fehlgeschlagen: ' + errors.join(' | '), true);
+                    var rb = document.getElementById('recapReloadBtn');
+                    if (rb) rb.classList.remove('d-none');
                     saveBtn.disabled = false;
-                    setTimeout(function () { window.location.reload(); }, 2000);
                 } else {
                     window.location.reload();
                 }
