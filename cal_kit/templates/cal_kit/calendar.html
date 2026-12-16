@@ -829,6 +829,35 @@
                                             title="Farbe {{ i }}"></button>
                                     {% endfor %}
                                 </div>
+                                <div class="mt-3">
+                                    <label class="form-label small fw-semibold d-block mb-1">{% trans "Symbol (Outlook-Stil)" %}</label>
+                                    <input type="hidden" name="icon" id="calEvIcon" value="">
+                                    <div class="d-flex flex-wrap gap-1 align-items-center" id="calEvIconSwatches">
+                                        <button type="button" class="cal-icon-btn active" data-icon="" title="{% trans 'Automatisch anhand Titel/Kategorie' %}">Auto</button>
+                                        <button type="button" class="cal-icon-btn" data-icon="none" title="{% trans 'Kein Symbol anzeigen' %}">Ohne</button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-people-fill" title="{% trans 'Besprechung' %}"><i class="bi bi-people-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-briefcase-fill" title="{% if ds_is_npo_profile %}{% trans 'Vorstandssitzung / Gremium' %}{% else %}{% trans 'Meeting / Gremium' %}{% endif %}"><i class="bi bi-briefcase-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-megaphone-fill" title="{% trans 'Versammlung / Info' %}"><i class="bi bi-megaphone-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-mortarboard-fill" title="{% trans 'Kurs / Seminar' %}"><i class="bi bi-mortarboard-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-easel-fill" title="{% trans 'Workshop / Vortrag' %}"><i class="bi bi-easel-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-palette-fill" title="{% trans 'Kunst / Ausstellung' %}"><i class="bi bi-palette-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-music-note-beamed" title="{% trans 'Konzert / Kultur' %}"><i class="bi bi-music-note-beamed"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-cup-hot-fill" title="{% trans 'Stammtisch / Treff' %}"><i class="bi bi-cup-hot-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-trophy-fill" title="{% trans 'Fest / Ehrung / Turnier' %}"><i class="bi bi-trophy-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-gift-fill" title="{% trans 'Feier / Jubiläum' %}"><i class="bi bi-gift-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-snow" title="{% trans 'Weihnachtsfeier / Winterfest' %}"><i class="bi bi-snow"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-cake2-fill" title="{% trans 'Geburtstag' %}"><i class="bi bi-cake2-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-camera-video-fill" title="{% trans 'Online-Meeting' %}"><i class="bi bi-camera-video-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-telephone-fill" title="{% trans 'Telefonat' %}"><i class="bi bi-telephone-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-check2-square" title="{% trans 'Aufgabe' %}"><i class="bi bi-check2-square"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-geo-alt-fill" title="{% trans 'Ausflug / Exkursion' %}"><i class="bi bi-geo-alt-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-airplane-fill" title="{% trans 'Reise' %}"><i class="bi bi-airplane-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-heart-pulse-fill" title="{% trans 'Arzt / Gesundheit' %}"><i class="bi bi-heart-pulse-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn" data-icon="bi-star-fill" title="{% trans 'Wichtig' %}"><i class="bi bi-star-fill"></i></button>
+                                        <button type="button" class="cal-icon-btn d-none" id="calEvIconCustomBtn" data-icon="" title="{% trans 'Ausgewähltes Symbol' %}"></button>
+                                        <button type="button" class="cal-icon-btn" id="calEvIconMoreBtn" title="{% trans 'Alle Bootstrap-Icons durchsuchen' %}"><i class="bi bi-grid-3x3-gap me-1"></i>{% trans "Mehr…" %}</button>
+                                    </div>
+                                </div>
                             </div>
                             <div class="col-sm-6">
                                 <div class="form-check">
@@ -868,32 +897,13 @@
                             </div>
                         </div>
 
-                        <div>
-                            <label class="form-label small fw-semibold d-block mb-1">{% trans "Symbol (Outlook-Stil)" %}</label>
-                            <input type="hidden" name="icon" id="calEvIcon" value="">
-                            <div class="d-flex flex-wrap gap-1 align-items-center" id="calEvIconSwatches">
-                                <button type="button" class="cal-icon-btn active" data-icon="" title="{% trans 'Automatisch anhand Titel/Kategorie' %}">Auto</button>
-                                <button type="button" class="cal-icon-btn" data-icon="none" title="{% trans 'Kein Symbol anzeigen' %}">Ohne</button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-people-fill" title="{% trans 'Besprechung' %}"><i class="bi bi-people-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-briefcase-fill" title="{% if ds_is_npo_profile %}{% trans 'Vorstandssitzung / Gremium' %}{% else %}{% trans 'Meeting / Gremium' %}{% endif %}"><i class="bi bi-briefcase-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-megaphone-fill" title="{% trans 'Versammlung / Info' %}"><i class="bi bi-megaphone-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-mortarboard-fill" title="{% trans 'Kurs / Seminar' %}"><i class="bi bi-mortarboard-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-easel-fill" title="{% trans 'Workshop / Vortrag' %}"><i class="bi bi-easel-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-palette-fill" title="{% trans 'Kunst / Ausstellung' %}"><i class="bi bi-palette-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-music-note-beamed" title="{% trans 'Konzert / Kultur' %}"><i class="bi bi-music-note-beamed"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-cup-hot-fill" title="{% trans 'Stammtisch / Treff' %}"><i class="bi bi-cup-hot-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-trophy-fill" title="{% trans 'Fest / Ehrung / Turnier' %}"><i class="bi bi-trophy-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-gift-fill" title="{% trans 'Feier / Jubiläum' %}"><i class="bi bi-gift-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-snow" title="{% trans 'Weihnachtsfeier / Winterfest' %}"><i class="bi bi-snow"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-cake2-fill" title="{% trans 'Geburtstag' %}"><i class="bi bi-cake2-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-camera-video-fill" title="{% trans 'Online-Meeting' %}"><i class="bi bi-camera-video-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-telephone-fill" title="{% trans 'Telefonat' %}"><i class="bi bi-telephone-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-check2-square" title="{% trans 'Aufgabe' %}"><i class="bi bi-check2-square"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-geo-alt-fill" title="{% trans 'Ausflug / Exkursion' %}"><i class="bi bi-geo-alt-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-airplane-fill" title="{% trans 'Reise' %}"><i class="bi bi-airplane-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-heart-pulse-fill" title="{% trans 'Arzt / Gesundheit' %}"><i class="bi bi-heart-pulse-fill"></i></button>
-                                <button type="button" class="cal-icon-btn" data-icon="bi-star-fill" title="{% trans 'Wichtig' %}"><i class="bi bi-star-fill"></i></button>
+                        <div id="calEvIconMorePanel" class="border rounded-3 p-2 bg-body-tertiary d-none">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <input type="search" id="calEvIconSearch" class="form-control form-control-sm" placeholder="{% trans 'Alle Icons durchsuchen (z. B. tree, brush, camera, book, sun, music)…' %}">
+                                <span id="calEvIconCount" class="small text-muted text-nowrap"></span>
+                                <button type="button" id="calEvIconMoreClose" class="btn-close btn-sm" aria-label="{% trans 'Schließen' %}"></button>
                             </div>
+                            <div id="calEvIconAllGrid" class="d-flex flex-wrap gap-1 overflow-y-auto" style="max-height: 170px;"></div>
                         </div>
                         <div>
                             <label class="form-label small fw-semibold d-block mb-1">{% trans "Beschreibung" %}</label>
@@ -1067,16 +1077,100 @@ document.addEventListener('DOMContentLoaded', function () {
         b.addEventListener('click', function () { setCalColor(b.dataset.state); });
     });
 
+    var _allBiIcons = null;
+    function getAllBootstrapIcons() {
+        if (_allBiIcons) return _allBiIcons;
+        var seen = Object.create(null);
+        var list = [];
+        try {
+            Array.from(document.styleSheets || []).forEach(function (sheet) {
+                var rules;
+                try { rules = sheet.cssRules || sheet.rules; } catch (e) { return; }
+                if (!rules) return;
+                for (var i = 0; i < rules.length; i++) {
+                    var sel = rules[i].selectorText;
+                    if (!sel || sel.indexOf('.bi-') === -1 || sel.indexOf('::before') === -1) continue;
+                    var matches = sel.match(/\.bi-[a-z0-9-]+/g);
+                    if (!matches) continue;
+                    for (var j = 0; j < matches.length; j++) {
+                        var name = matches[j].slice(1);
+                        if (!seen[name]) { seen[name] = 1; list.push(name); }
+                    }
+                }
+            });
+        } catch (e) {}
+        list.sort();
+        _allBiIcons = list;
+        return list;
+    }
+
     function setCalIcon(val) {
         var s = String(val || '');
         document.getElementById('calEvIcon').value = s;
-        document.querySelectorAll('#calEvIconSwatches .cal-icon-btn').forEach(function (b) {
-            b.classList.toggle('active', b.dataset.icon === s);
+        var matchedPreset = false;
+        document.querySelectorAll('#calEvIconSwatches .cal-icon-btn[data-icon]').forEach(function (b) {
+            if (b.id === 'calEvIconCustomBtn') return;
+            var hit = b.dataset.icon === s;
+            b.classList.toggle('active', hit);
+            if (hit) matchedPreset = true;
         });
+        var customBtn = document.getElementById('calEvIconCustomBtn');
+        if (customBtn) {
+            if (!matchedPreset && s.indexOf('bi-') === 0) {
+                customBtn.dataset.icon = s;
+                customBtn.title = s;
+                customBtn.innerHTML = '<i class="bi ' + s.replace(/[^a-z0-9-]/gi, '') + '"></i>';
+                customBtn.classList.remove('d-none');
+                customBtn.classList.add('active');
+            } else {
+                customBtn.classList.add('d-none');
+                customBtn.classList.remove('active');
+            }
+        }
     }
-    document.querySelectorAll('#calEvIconSwatches .cal-icon-btn').forEach(function (b) {
+    document.querySelectorAll('#calEvIconSwatches .cal-icon-btn[data-icon]').forEach(function (b) {
         b.addEventListener('click', function () { setCalIcon(b.dataset.icon); });
     });
+
+    (function initCalIconMorePicker() {
+        var moreBtn = document.getElementById('calEvIconMoreBtn');
+        var panel = document.getElementById('calEvIconMorePanel');
+        var closeBtn = document.getElementById('calEvIconMoreClose');
+        var searchInp = document.getElementById('calEvIconSearch');
+        var grid = document.getElementById('calEvIconAllGrid');
+        var countEl = document.getElementById('calEvIconCount');
+        if (!moreBtn || !panel || !grid) return;
+
+        function renderIcons(query) {
+            var all = getAllBootstrapIcons();
+            var q = (query || '').trim().toLowerCase();
+            var filtered = q ? all.filter(function (ic) { return ic.indexOf(q) !== -1; }) : all;
+            var slice = filtered.slice(0, 120);
+            var cur = document.getElementById('calEvIcon').value || '';
+            if (countEl) countEl.textContent = filtered.length + ' Icons';
+            grid.innerHTML = slice.map(function (ic) {
+                var act = (ic === cur) ? ' active' : '';
+                return '<button type="button" class="cal-icon-btn' + act + '" data-pick-icon="' + ic + '" title="' + ic + '"><i class="bi ' + ic + '"></i></button>';
+            }).join('') + (filtered.length > slice.length ? '<div class="w-100 small text-muted pt-1">Bitte Suchbegriff eingeben, um weitere ' + (filtered.length - slice.length) + ' Icons zu filtern.</div>' : '');
+        }
+
+        moreBtn.addEventListener('click', function () {
+            var opening = panel.classList.contains('d-none');
+            panel.classList.toggle('d-none', !opening);
+            if (opening) {
+                renderIcons(searchInp ? searchInp.value : '');
+                if (searchInp) searchInp.focus();
+            }
+        });
+        if (closeBtn) closeBtn.addEventListener('click', function () { panel.classList.add('d-none'); });
+        if (searchInp) searchInp.addEventListener('input', function () { renderIcons(searchInp.value); });
+        grid.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-pick-icon]');
+            if (!btn) return;
+            setCalIcon(btn.dataset.pickIcon);
+            panel.classList.add('d-none');
+        });
+    })();
 
     // ── Weekdays (BYDAY) ──────────────────────────────────────────────
     function updateWeekdaysInput() {
