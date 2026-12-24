@@ -192,6 +192,7 @@
     .fc .fc-day-today .fc-daygrid-day-number {
         width: 26px;
         height: 26px;
+        padding: 0;
         border-radius: 50%;
         background: var(--app-primary, #0d6efd);
         color: #ffffff !important;
@@ -201,6 +202,8 @@
         margin: 4px;
         font-weight: 700;
         font-size: 0.82rem;
+        line-height: 1;
+        white-space: nowrap;
         box-shadow: 0 2px 6px color-mix(in srgb, var(--app-primary, #0d6efd) 45%, transparent);
     }
     .fc .fc-col-header-cell.fc-day-today {
@@ -240,9 +243,12 @@
     }
     @media (max-width: 767.98px) {
         .fc .fc-day-today .fc-daygrid-day-number {
-            width: 22px;
-            height: 22px;
+            width: 24px;
+            height: 24px;
+            padding: 0;
             font-size: 0.72rem;
+            line-height: 1;
+            white-space: nowrap;
             margin: 2px;
         }
         .fc .fc-list-day-cushion {
