@@ -416,7 +416,11 @@ def _resolve_own_instructor(user) -> tuple[str, str]:
 
 
 def _programs_enabled() -> bool:
-    return bool(getattr(settings, "CAL_KIT_ENABLE_PROGRAMS", True))
+    try:
+        from design_studio.features import feature_enabled
+        return bool(feature_enabled("programs"))
+    except Exception:
+        return bool(getattr(settings, "CAL_KIT_ENABLE_PROGRAMS", True))
 
 
 def _can_approve_program(user) -> bool:
