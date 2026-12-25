@@ -174,7 +174,7 @@ def calendar_view(request):
         "categories": categories,
         "location_options": location_options,
         "instructors": instructors,
-        "offering_templates": OfferingTemplate.objects.filter(is_active=True).order_by("position", "title", "id"),
+        "offering_templates": OfferingTemplate.objects.filter(is_active=True).order_by("position", "title", "id") if _programs_enabled() else [],
         "can_write_calendar": _can_write_calendar(request.user),
         "can_shared_edit": _has_shared_editor_access(request.user) or getattr(request.user, "is_staff", False),
         "can_approve_program": _can_approve_program(request.user),
@@ -182,6 +182,7 @@ def calendar_view(request):
         "own_instructor_name": own_name,
         "can_access_offerings": _can_access_offerings(request.user),
         "can_access_billing": _can_access_billing(request.user),
+        "cal_programs_enabled": _programs_enabled(),
         "cal_labels": get_cal_profile_labels(),
         "cal_active_tab": "calendar",
     })
@@ -414,7 +415,13 @@ def _resolve_own_instructor(user) -> tuple[str, str]:
     return ("", (user.get_full_name() or user.username or "").strip()[:140])
 
 
+def _programs_enabled() -> bool:
+    return bool(getattr(settings, "CAL_KIT_ENABLE_PROGRAMS", True))
+
+
 def _can_approve_program(user) -> bool:
+    if not _programs_enabled():
+        return False
     from design_studio.permissions import user_has_role
     return user_has_role(user, "program_approve", allow_when_no_groups=True)
 
@@ -470,11 +477,15 @@ def _can_write_calendar(user) -> bool:
 
 
 def _can_access_offerings(user) -> bool:
+    if not _programs_enabled():
+        return False
     from design_studio.permissions import user_has_role
     return user_has_role(user, "calendar_offerings", allow_when_no_groups=True)
 
 
 def _can_access_billing(user) -> bool:
+    if not _programs_enabled():
+        return False
     from design_studio.permissions import user_has_role
     return user_has_role(user, "calendar_billing", allow_when_no_groups=True)
 

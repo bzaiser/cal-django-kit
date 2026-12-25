@@ -1,4 +1,4 @@
-{% if can_access_offerings or can_access_billing %}
+{% if cal_programs_enabled|default:True %}{% if can_access_offerings or can_access_billing %}
 <ul class="nav nav-tabs ds-tabs" role="tablist">
     {% if can_access_offerings %}
     <li class="nav-item" role="presentation">
@@ -35,4 +35,4 @@
         </a>
     </li>
 </ul>
-{% endif %}
+{% endif %}{% endif %}
